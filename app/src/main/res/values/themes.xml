@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 仅用于启动窗口；界面主题由 Compose 的 ModelPulseTheme 负责 -->
+    <style name="Theme.ModelPulse" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg_light</item>
+    </style>
+</resources>

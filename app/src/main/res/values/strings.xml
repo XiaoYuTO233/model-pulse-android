@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Model Pulse</string>
+
+    <!-- 底部导航 -->
+    <string name="tab_timeline">动态</string>
+    <string name="tab_vendors">厂商</string>
+    <string name="tab_compare">对比</string>
+
+    <!-- 通用操作 -->
+    <string name="action_refresh">刷新</string>
+    <string name="action_search">搜索</string>
+    <string name="action_settings">设置</string>
+    <string name="action_back">返回</string>
+    <string name="action_clear">清除</string>
+
+    <!-- 动态页 -->
+    <string name="last_sync_never">上次同步：尚未同步</string>
+    <string name="tracking_summary">已追踪：%1$d 家厂商 · %2$d 个模型 · 今日新增 %3$d</string>
+    <string name="search_hint">搜索模型名称或厂商</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_new">新增 (%1$d)</string>
+    <string name="filter_reasoning">推理</string>
+    <string name="filter_multimodal">多模态</string>
+    <string name="filter_open_weight">开源权重</string>
+    <string name="filter_closed_api">闭源 API</string>
+    <string name="filter_image_video">图像/视频</string>
+    <string name="filter_vendor">厂商</string>
+    <string name="timeline_empty_title">还没有数据</string>
+    <string name="timeline_empty_body">点击右上角的刷新按钮，开始同步最新的模型发布动态。</string>
+    <string name="sync_not_ready">同步功能将在下一阶段接入</string>
+
+    <!-- 厂商页 -->
+    <string name="region_all">全部 (%1$d)</string>
+    <string name="region_overseas">海外 (%1$d)</string>
+    <string name="region_domestic">国产 (%1$d)</string>
+    <string name="vendor_no_data">暂无收录模型</string>
+
+    <!-- 对比页 -->
+    <string name="compare_empty_title">还没有收藏的模型</string>
+    <string name="compare_empty_body">在动态页点击星标收藏模型，勾选 2~3 个即可横向对比。</string>
+
+    <!-- 设置页 -->
+    <string name="settings_section_ai">AI 智能整理与摘要（DeepSeek）</string>
+    <string name="settings_ai_desc">填写自己的 API Key 后，仅为新增模型生成中文摘要，不会重复扣费。</string>
+    <string name="settings_section_network">网络</string>
+    <string name="settings_network_desc">直连 / 镜像切换，适用于 Hugging Face 与 GitHub 数据源。</string>
+    <string name="settings_section_sources">数据源</string>
+    <string name="settings_sources_desc">OpenRouter、models.dev、AI-Model-LLM-Timeline、Hugging Face 的状态与开关。</string>
+    <string name="settings_section_data">数据管理</string>
+    <string name="settings_data_desc">清除 NEW 标记、清空本地缓存、导出 JSON。</string>
+    <string name="settings_coming_soon">即将推出</string>
+</resources>
