@@ -1,13 +1,18 @@
 package com.yeah.modelpulse.ui.settings
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yeah.modelpulse.data.local.AppPreferences
 import com.yeah.modelpulse.data.local.SourceStatusEntity
 import com.yeah.modelpulse.data.local.UserPrefs
 import com.yeah.modelpulse.data.repository.ModelRepository
+import com.yeah.modelpulse.data.resolve.PendingMatch
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SourceRowState(
     val id: String,
@@ -29,12 +35,14 @@ data class SourceRowState(
 data class SettingsUiState(
     val prefs: UserPrefs = UserPrefs(),
     val sources: List<SourceRowState> = emptyList(),
+    val pendingMatches: List<PendingMatch> = emptyList(),
     val isTestingConnection: Boolean = false,
     val message: String? = null,
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val preferences: AppPreferences,
     private val repository: ModelRepository,
 ) : ViewModel() {
@@ -49,8 +57,9 @@ class SettingsViewModel @Inject constructor(
     val state: StateFlow<SettingsUiState> = combine(
         preferences.prefs,
         repository.sourceStatuses,
+        repository.pendingMatches,
         transient,
-    ) { prefs, statuses, tr ->
+    ) { prefs, statuses, pending, tr ->
         val statusById = statuses.associateBy(SourceStatusEntity::source)
         val rows = repository.registeredSources().map { src ->
             val st = statusById[src.id]
@@ -67,6 +76,7 @@ class SettingsViewModel @Inject constructor(
         SettingsUiState(
             prefs = prefs,
             sources = rows,
+            pendingMatches = pending,
             isTestingConnection = tr.isTesting,
             message = tr.message,
         )
@@ -112,6 +122,11 @@ class SettingsViewModel @Inject constructor(
         repository.setSourceEnabled(sourceId, enabled)
     }
 
+    fun mergePendingMatch(match: PendingMatch) = viewModelScope.launch {
+        repository.mergeModels(match.modelIdB, match.modelIdA)
+        transient.update { it.copy(message = "已合并：${match.nameB} → ${match.nameA}") }
+    }
+
     fun setShowOtherVendors(show: Boolean) = viewModelScope.launch {
         preferences.setShowOtherVendors(show)
     }
@@ -124,6 +139,19 @@ class SettingsViewModel @Inject constructor(
     fun clearCache() = viewModelScope.launch {
         repository.clearLocalCache()
         transient.update { it.copy(message = "本地缓存已清空") }
+    }
+
+    fun exportToUri(uri: Uri) = viewModelScope.launch {
+        val msg = runCatching {
+            val json = repository.exportModelsJson()
+            withContext(Dispatchers.IO) {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                } ?: error("无法写入目标文件")
+            }
+            "已导出本地 JSON"
+        }.getOrElse { e -> "导出失败：${e.message ?: e.javaClass.simpleName}" }
+        transient.update { it.copy(message = msg) }
     }
 
     fun consumeMessage() = transient.update { it.copy(message = null) }

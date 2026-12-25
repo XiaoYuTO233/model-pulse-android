@@ -169,8 +169,12 @@ fun TimelineScreen(
     state.selectedModel?.let { model ->
         ModelDetailSheet(
             model = model,
+            observations = state.selectedModelObservations,
+            sameVendorCandidates = state.sameVendorCandidates,
             onDismiss = viewModel::closeDetail,
             onToggleStar = { viewModel.toggleStar(model) },
+            onMergeInto = { targetId -> viewModel.mergeInto(model.id, targetId) },
+            onSplitObservation = { src, rawId -> viewModel.splitObservation(src, rawId) },
         )
     }
 }

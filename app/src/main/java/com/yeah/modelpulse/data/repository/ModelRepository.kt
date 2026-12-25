@@ -18,11 +18,13 @@ import com.yeah.modelpulse.data.remote.EnrichCandidate
 import com.yeah.modelpulse.data.remote.FeedFetchContext
 import com.yeah.modelpulse.data.remote.FeedFetchResult
 import com.yeah.modelpulse.data.remote.ModelFeedSource
+import com.yeah.modelpulse.data.resolve.AliasOrigin
 import com.yeah.modelpulse.data.resolve.BadgeCalculator
 import com.yeah.modelpulse.data.resolve.BadgeType
 import com.yeah.modelpulse.data.resolve.ExistingAlias
 import com.yeah.modelpulse.data.resolve.IdentityResolver
 import com.yeah.modelpulse.data.resolve.ModelNameParser
+import com.yeah.modelpulse.data.resolve.PendingMatch
 import com.yeah.modelpulse.data.resolve.PreviousModelSnapshot
 import com.yeah.modelpulse.data.resolve.ProviderAliasMap
 import com.yeah.modelpulse.data.resolve.RawObservation
@@ -33,9 +35,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 data class SourceFailure(
     val sourceName: String,
@@ -67,6 +74,12 @@ class ModelRepository @Inject constructor(
     val userPrefs: Flow<UserPrefs> = preferences.prefs
     val sourceStatuses: Flow<List<SourceStatusEntity>> = syncDao.observeStatuses()
 
+    private val _pendingMatches = MutableStateFlow<List<PendingMatch>>(emptyList())
+    val pendingMatches: StateFlow<List<PendingMatch>> = _pendingMatches.asStateFlow()
+
+    fun observeObservationsForModel(modelId: String): Flow<List<SourceObservationEntity>> =
+        observationDao.observeByModelId(modelId)
+
     fun registeredSources(): List<ModelFeedSource> = sources
 
     suspend fun setStarred(id: String, starred: Boolean) = modelDao.setStarred(id, starred)
@@ -74,6 +87,132 @@ class ModelRepository @Inject constructor(
     suspend fun clearBadge(id: String) = modelDao.clearBadge(id)
 
     suspend fun clearAllBadges() = modelDao.clearAllBadges()
+
+    /**
+     * 手动合并：将 [sourceModelId] 的全部观测别名重定向至 [targetModelId]，并在本地重算合并结果（无需联网，不产生 NEW）。
+     */
+    suspend fun mergeModels(sourceModelId: String, targetModelId: String) {
+        if (sourceModelId == targetModelId) return
+        val obs = observationDao.getByModelId(sourceModelId)
+        database.withTransaction {
+            aliasDao.redirectModel(sourceModelId, targetModelId, AliasOrigin.MANUAL)
+            obs.forEach { o ->
+                aliasDao.setAlias(o.source, o.rawId, targetModelId, AliasOrigin.MANUAL)
+            }
+        }
+        recomputeLocally()
+    }
+
+    /**
+     * 手动拆分：将单条观测从所属模型拆出，生成独立 modelId 并本地重算。
+     */
+    suspend fun splitObservation(source: String, rawId: String) {
+        val allObs = observationDao.getAll()
+        val target = allObs.firstOrNull { it.source == source && it.rawId == rawId } ?: return
+        val newId = "${target.vendorId}/split-${source}-${rawId.hashCode().toUInt()}"
+        aliasDao.setAlias(source, rawId, newId, AliasOrigin.MANUAL)
+        recomputeLocally()
+    }
+
+    /**
+     * 基于本地 `source_observations` 与 `model_aliases` 重新计算 `models` 表（不联网、不触发 NEW）。
+     */
+    suspend fun recomputeLocally(nowMs: Long = System.currentTimeMillis()) {
+        val obsEntities = observationDao.getAll()
+        if (obsEntities.isEmpty()) return
+        val prevModelsById = modelDao.getAll().associateBy { it.id }
+        val prevAliases = aliasDao.getAll().map { a ->
+            ExistingAlias(
+                source = a.source,
+                rawId = a.rawId,
+                modelId = a.modelId,
+                origin = a.origin,
+                modelFirstSeenAt = prevModelsById[a.modelId]?.firstSeenAt ?: nowMs,
+            )
+        }
+
+        val resolution = withContext(Dispatchers.Default) {
+            IdentityResolver.resolve(
+                observations = obsEntities.map { it.toRawObservation() },
+                existingAliases = prevAliases,
+                nowMs = nowMs,
+            )
+        }
+        _pendingMatches.value = resolution.pendingMatches
+
+        val updatedModels = resolution.models.map { resolved ->
+            val prev = prevModelsById[resolved.id]
+            ModelEntity(
+                id = resolved.id,
+                vendorId = resolved.vendorId,
+                displayName = resolved.displayName,
+                family = resolved.family,
+                modality = resolved.modality,
+                isOpenWeight = resolved.isOpenWeight,
+                releaseStage = resolved.releaseStage,
+                announcedAt = resolved.announcedAt,
+                apiAvailableAt = resolved.apiAvailableAt,
+                weightsReleasedAt = resolved.weightsReleasedAt,
+                datePrecision = resolved.datePrecision,
+                sortTimestamp = resolved.sortTimestamp,
+                latestSnapshotTag = resolved.latestSnapshotTag,
+                latestSnapshotAt = resolved.latestSnapshotAt,
+                contextLength = resolved.contextLength,
+                inputPricePerM = resolved.inputPricePerM,
+                outputPricePerM = resolved.outputPricePerM,
+                capabilities = resolved.capabilities.sorted().joinToString(","),
+                sources = resolved.sources.joinToString(","),
+                sourceUrl = resolved.sourceUrl,
+                aiSummaryZh = prev?.aiSummaryZh,
+                firstSeenAt = prev?.firstSeenAt ?: resolved.firstSeenAt,
+                badge = prev?.badge,
+                isStarred = prev?.isStarred ?: false,
+            )
+        }
+
+        database.withTransaction {
+            val updatedObs = obsEntities.map { o ->
+                o.copy(modelId = resolution.observationToModelId[o.source to o.rawId])
+            }
+            observationDao.upsertAll(updatedObs)
+            aliasDao.upsertAll(resolution.aliases.map { ModelAliasEntity(it.source, it.rawId, it.modelId, it.origin) })
+            modelDao.deleteAll()
+            if (updatedModels.isNotEmpty()) modelDao.upsertAll(updatedModels)
+        }
+    }
+
+    /** 导出本地全部模型为格式化 JSON 字符串。 */
+    suspend fun exportModelsJson(): String = withContext(Dispatchers.Default) {
+        val all = modelDao.getAll().sortedByDescending { it.sortTimestamp }
+        val payload = ExportPayload(
+            exportedAt = System.currentTimeMillis(),
+            count = all.size,
+            models = all.map { m ->
+                ExportModelItem(
+                    id = m.id,
+                    vendorId = m.vendorId,
+                    displayName = m.displayName,
+                    modality = m.modality,
+                    isOpenWeight = m.isOpenWeight,
+                    releaseStage = m.releaseStage,
+                    announcedAt = m.announcedAt,
+                    apiAvailableAt = m.apiAvailableAt,
+                    weightsReleasedAt = m.weightsReleasedAt,
+                    sortTimestamp = m.sortTimestamp,
+                    latestSnapshotTag = m.latestSnapshotTag,
+                    contextLength = m.contextLength,
+                    inputPricePerM = m.inputPricePerM,
+                    outputPricePerM = m.outputPricePerM,
+                    capabilities = m.capabilities.split(',').filter(String::isNotBlank),
+                    sources = m.sources.split(',').filter(String::isNotBlank),
+                    sourceUrl = m.sourceUrl,
+                    aiSummaryZh = m.aiSummaryZh,
+                    isStarred = m.isStarred,
+                )
+            },
+        )
+        exportJson.encodeToString(payload)
+    }
 
     suspend fun setSourceEnabled(sourceId: String, enabled: Boolean) {
         val prev = syncDao.getAllStatuses().firstOrNull { it.source == sourceId }
@@ -229,6 +368,7 @@ class ModelRepository @Inject constructor(
                 nowMs = nowMs,
             )
         }
+        _pendingMatches.value = resolution.pendingMatches
 
         val prevSnapshots = prevModelsById.mapValues { (_, m) ->
             PreviousModelSnapshot(m.id, m.releaseStage, m.latestSnapshotTag)
@@ -548,5 +688,36 @@ class ModelRepository @Inject constructor(
         private const val SOURCE_TIMEOUT_MS = 12_000L
         private const val HF_SOURCE_TIMEOUT_MS = 25_000L
         private const val AI_TIMEOUT_MS = 25_000L
+        private val exportJson = Json { prettyPrint = true }
     }
 }
+
+@Serializable
+private data class ExportPayload(
+    val exportedAt: Long,
+    val count: Int,
+    val models: List<ExportModelItem>,
+)
+
+@Serializable
+private data class ExportModelItem(
+    val id: String,
+    val vendorId: String,
+    val displayName: String,
+    val modality: String,
+    val isOpenWeight: Boolean,
+    val releaseStage: String,
+    val announcedAt: Long?,
+    val apiAvailableAt: Long?,
+    val weightsReleasedAt: Long?,
+    val sortTimestamp: Long,
+    val latestSnapshotTag: String?,
+    val contextLength: Int?,
+    val inputPricePerM: Double?,
+    val outputPricePerM: Double?,
+    val capabilities: List<String>,
+    val sources: List<String>,
+    val sourceUrl: String?,
+    val aiSummaryZh: String?,
+    val isStarred: Boolean,
+)

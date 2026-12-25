@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yeah.modelpulse.R
 import com.yeah.modelpulse.data.local.ModelEntity
+import com.yeah.modelpulse.data.local.SourceObservationEntity
 import com.yeah.modelpulse.data.repository.ModelRepository
 import com.yeah.modelpulse.data.repository.SourceFailure
 import com.yeah.modelpulse.data.repository.SyncSummary
@@ -14,10 +15,15 @@ import com.yeah.modelpulse.data.resolve.ProviderAliasMap
 import com.yeah.modelpulse.domain.model.Vendors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -46,6 +52,8 @@ data class TimelineUiState(
     val lastSyncAt: Long? = null,
     val lastSyncSummary: SyncSummary? = null,
     val selectedModel: ModelEntity? = null,
+    val selectedModelObservations: List<SourceObservationEntity> = emptyList(),
+    val sameVendorCandidates: List<ModelEntity> = emptyList(),
 )
 
 private data class FilterControls(
@@ -65,11 +73,20 @@ class TimelineViewModel @Inject constructor(
 
     private val controls = MutableStateFlow(FilterControls())
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val selectedObservations = controls
+        .map { it.selectedModelId }
+        .distinctUntilChanged()
+        .flatMapLatest { id ->
+            if (id == null) flowOf(emptyList()) else repository.observeObservationsForModel(id)
+        }
+
     val state: StateFlow<TimelineUiState> = combine(
         repository.models,
         repository.userPrefs,
         controls,
-    ) { allModels, prefs, ctrl ->
+        selectedObservations,
+    ) { allModels, prefs, ctrl, obs ->
         val visibleBase = if (prefs.showOtherVendors) {
             allModels
         } else {
@@ -81,6 +98,12 @@ class TimelineViewModel @Inject constructor(
             matchesFilter(m, ctrl.filter) &&
                 (ctrl.selectedVendorIds.isEmpty() || m.vendorId in ctrl.selectedVendorIds) &&
                 matchesQuery(m, ctrl.query)
+        }
+        val selected = ctrl.selectedModelId?.let { id -> allModels.firstOrNull { it.id == id } }
+        val candidates = if (selected != null) {
+            allModels.filter { it.vendorId == selected.vendorId && it.id != selected.id }
+        } else {
+            emptyList()
         }
 
         TimelineUiState(
@@ -95,7 +118,9 @@ class TimelineViewModel @Inject constructor(
             isRefreshing = ctrl.isRefreshing,
             lastSyncAt = prefs.lastSyncAt,
             lastSyncSummary = ctrl.lastSyncSummary,
-            selectedModel = ctrl.selectedModelId?.let { id -> allModels.firstOrNull { it.id == id } },
+            selectedModel = selected,
+            selectedModelObservations = obs,
+            sameVendorCandidates = candidates,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -140,6 +165,17 @@ class TimelineViewModel @Inject constructor(
 
     fun toggleStar(model: ModelEntity) {
         viewModelScope.launch { repository.setStarred(model.id, !model.isStarred) }
+    }
+
+    fun mergeInto(sourceId: String, targetId: String) {
+        viewModelScope.launch {
+            repository.mergeModels(sourceId, targetId)
+            controls.update { it.copy(selectedModelId = targetId) }
+        }
+    }
+
+    fun splitObservation(source: String, rawId: String) {
+        viewModelScope.launch { repository.splitObservation(source, rawId) }
     }
 
     private fun matchesFilter(model: ModelEntity, filter: TimelineFilter): Boolean = when (filter) {

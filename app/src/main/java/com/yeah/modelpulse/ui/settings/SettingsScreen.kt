@@ -1,7 +1,11 @@
 package com.yeah.modelpulse.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,6 +15,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -20,12 +27,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,7 +53,7 @@ import com.yeah.modelpulse.R
 import com.yeah.modelpulse.ui.theme.ModelPulseTheme
 import com.yeah.modelpulse.ui.theme.MonoText
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -54,9 +62,15 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var apiKeyInput by rememberSaveable { mutableStateOf("") }
+    val apiKeyState = rememberTextFieldState()
     var modelIdInput by rememberSaveable(state.prefs.aiModelId) { mutableStateOf(state.prefs.aiModelId) }
     var proxyInput by rememberSaveable(state.prefs.customProxyPrefix) { mutableStateOf(state.prefs.customProxyPrefix) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) viewModel.exportToUri(uri)
+    }
 
     LaunchedEffect(state.message) {
         state.message?.let { msg ->
@@ -98,31 +112,30 @@ fun SettingsScreen(
                     checked = state.prefs.aiEnabled,
                     onCheckedChange = viewModel::setAiEnabled,
                 )
-                OutlinedTextField(
-                    value = apiKeyInput,
-                    onValueChange = { apiKeyInput = it },
+                OutlinedSecureTextField(
+                    state = apiKeyState,
                     label = {
                         Text(
                             if (state.prefs.hasApiKey) stringResource(R.string.settings_api_key_saved_hint)
                             else stringResource(R.string.settings_api_key_hint),
                         )
                     },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    textObfuscationMode = TextObfuscationMode.RevealLastTyped,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp),
                 )
+                val currentKeyText = apiKeyState.text.toString()
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 8.dp),
                 ) {
                     Button(
                         onClick = {
-                            viewModel.saveApiKey(apiKeyInput)
-                            apiKeyInput = ""
+                            viewModel.saveApiKey(currentKeyText)
+                            apiKeyState.clearText()
                         },
-                        enabled = apiKeyInput.isNotBlank(),
+                        enabled = currentKeyText.isNotBlank(),
                     ) {
                         Text(stringResource(R.string.action_save_key))
                     }
@@ -132,8 +145,8 @@ fun SettingsScreen(
                         }
                     }
                     OutlinedButton(
-                        onClick = { viewModel.testConnection(apiKeyInput) },
-                        enabled = !state.isTestingConnection && (apiKeyInput.isNotBlank() || state.prefs.hasApiKey),
+                        onClick = { viewModel.testConnection(currentKeyText) },
+                        enabled = !state.isTestingConnection && (currentKeyText.isNotBlank() || state.prefs.hasApiKey),
                     ) {
                         Text(
                             if (state.isTestingConnection) stringResource(R.string.action_testing)
@@ -230,6 +243,33 @@ fun SettingsScreen(
                 )
             }
 
+            // 疑似重复候选
+            if (state.pendingMatches.isNotEmpty()) {
+                item {
+                    HorizontalDivider(color = ModelPulseTheme.extendedColors.border)
+                    SectionHeader(stringResource(R.string.settings_pending_matches, state.pendingMatches.size))
+                }
+                items(state.pendingMatches, key = { "${it.modelIdA}|${it.modelIdB}" }) { match ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${match.nameA}  ↔  ${match.nameB}", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = stringResource(R.string.settings_pending_match_sub, (match.similarity * 100).toInt()),
+                                style = MonoText.small,
+                                color = ModelPulseTheme.extendedColors.textSecondary,
+                            )
+                        }
+                        TextButton(onClick = { viewModel.mergePendingMatch(match) }) {
+                            Text(stringResource(R.string.action_merge_short))
+                        }
+                    }
+                }
+            }
+
             item { HorizontalDivider(color = ModelPulseTheme.extendedColors.border) }
 
             // 4. 数据管理
@@ -241,8 +281,9 @@ fun SettingsScreen(
                     checked = state.prefs.showOtherVendors,
                     onCheckedChange = viewModel::setShowOtherVendors,
                 )
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 8.dp),
                 ) {
                     OutlinedButton(onClick = viewModel::clearAllBadges) {
@@ -250,6 +291,9 @@ fun SettingsScreen(
                     }
                     OutlinedButton(onClick = viewModel::clearCache) {
                         Text(stringResource(R.string.action_clear_cache))
+                    }
+                    OutlinedButton(onClick = { exportLauncher.launch("model-pulse-export.json") }) {
+                        Text(stringResource(R.string.action_export_json))
                     }
                 }
             }

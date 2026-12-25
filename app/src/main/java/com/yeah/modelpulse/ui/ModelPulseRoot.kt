@@ -24,15 +24,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.yeah.modelpulse.R
 import com.yeah.modelpulse.ui.compare.CompareScreen
 import com.yeah.modelpulse.ui.settings.SettingsScreen
 import com.yeah.modelpulse.ui.timeline.TimelineScreen
+import com.yeah.modelpulse.ui.vendors.VendorDetailScreen
 import com.yeah.modelpulse.ui.vendors.VendorsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable object TimelineRoute
 @Serializable object VendorsRoute
+@Serializable data class VendorDetailRoute(val vendorId: String)
 @Serializable object CompareRoute
 @Serializable object SettingsRoute
 
@@ -42,7 +45,7 @@ private data class TopLevelTab(
     val icon: ImageVector,
 )
 
-@Suppress("DEPRECATION") // Icons.Filled.List：P0 先用核心图标，P3 统一替换为自定义图标
+@Suppress("DEPRECATION")
 private val tabs = listOf(
     TopLevelTab(TimelineRoute, R.string.tab_timeline, Icons.Filled.DateRange),
     TopLevelTab(VendorsRoute, R.string.tab_vendors, Icons.Filled.List),
@@ -88,7 +91,21 @@ fun ModelPulseRoot() {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable<TimelineRoute> { TimelineScreen(onOpenSettings = openSettings) }
-            composable<VendorsRoute> { VendorsScreen(onOpenSettings = openSettings) }
+            composable<VendorsRoute> {
+                VendorsScreen(
+                    onOpenSettings = openSettings,
+                    onVendorClick = { vendorId ->
+                        navController.navigate(VendorDetailRoute(vendorId)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable<VendorDetailRoute> { entry ->
+                val route = entry.toRoute<VendorDetailRoute>()
+                VendorDetailScreen(
+                    vendorId = route.vendorId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable<CompareRoute> { CompareScreen(onOpenSettings = openSettings) }
             composable<SettingsRoute> { SettingsScreen(onBack = { navController.popBackStack() }) }
         }

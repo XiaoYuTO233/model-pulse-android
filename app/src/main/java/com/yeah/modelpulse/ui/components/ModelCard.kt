@@ -12,12 +12,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,8 +33,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yeah.modelpulse.R
 import com.yeah.modelpulse.data.local.ModelEntity
+import com.yeah.modelpulse.data.local.SourceObservationEntity
 import com.yeah.modelpulse.data.resolve.BadgeType
 import com.yeah.modelpulse.data.resolve.DatePrecision
 import com.yeah.modelpulse.domain.model.Vendors
@@ -69,7 +82,6 @@ fun ModelCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            // 左侧：厂商头像 + 徽章
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -88,7 +100,6 @@ fun ModelCard(
                 }
             }
 
-            // 主体
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -133,7 +144,6 @@ fun ModelCard(
                     )
                 }
 
-                // 标签行（等宽元数据）
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -161,17 +171,23 @@ fun ModelCard(
 @Composable
 fun ModelDetailSheet(
     model: ModelEntity,
+    observations: List<SourceObservationEntity> = emptyList(),
+    sameVendorCandidates: List<ModelEntity> = emptyList(),
     onDismiss: () -> Unit,
     onToggleStar: () -> Unit,
+    onMergeInto: ((targetModelId: String) -> Unit)? = null,
+    onSplitObservation: ((source: String, rawId: String) -> Unit)? = null,
 ) {
     val vendor = Vendors.byId(model.vendorId)
     val ext = ModelPulseTheme.extendedColors
     val uriHandler = LocalUriHandler.current
+    var showMergeDialog by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -183,8 +199,8 @@ fun ModelDetailSheet(
                 Column(Modifier.weight(1f)) {
                     Text(model.displayName, style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = vendor?.displayName ?: model.vendorId,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "${vendor?.displayName ?: model.vendorId} · ${model.releaseStage}",
+                        style = MonoText.small,
                         color = ext.textSecondary,
                     )
                 }
@@ -203,7 +219,6 @@ fun ModelDetailSheet(
 
             HorizontalDivider(color = ext.border)
 
-            // 时间线字段
             DetailRow(stringResource(R.string.detail_announced_at), model.announcedAt?.let { ModelFormatters.formatDate(it, DatePrecision.DAY) })
             DetailRow(stringResource(R.string.detail_api_at), model.apiAvailableAt?.let { ModelFormatters.formatDate(it, DatePrecision.SECOND) })
             DetailRow(stringResource(R.string.detail_weights_at), model.weightsReleasedAt?.let { ModelFormatters.formatDate(it, DatePrecision.DAY) })
@@ -215,6 +230,20 @@ fun ModelDetailSheet(
                 model.sources.split(',').filter(String::isNotBlank).joinToString(" · ") { ModelFormatters.sourceLabel(it) },
             )
 
+            // 快照历史
+            val snapshots = observations.mapNotNull { it.snapshotTag?.takeIf(String::isNotBlank) }.distinct()
+            if (snapshots.size > 1) {
+                Text(
+                    text = stringResource(R.string.detail_snapshot_history),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ext.textSecondary,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    snapshots.forEach { MetaTag(it) }
+                }
+            }
+
+            // 能力标签
             val caps = model.capabilities.split(',').filter(String::isNotBlank)
             if (caps.isNotEmpty()) {
                 FlowRow(
@@ -225,17 +254,104 @@ fun ModelDetailSheet(
                 }
             }
 
-            if (!model.sourceUrl.isNullOrBlank()) {
-                Button(
-                    onClick = { runCatching { uriHandler.openUri(model.sourceUrl) } },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.action_open_source))
+            // 来源观测证据与手动拆分
+            if (observations.isNotEmpty()) {
+                HorizontalDivider(color = ext.border)
+                Text(
+                    text = stringResource(R.string.detail_evidence_title, observations.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ext.textSecondary,
+                )
+                observations.forEach { obs ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "${ModelFormatters.sourceLabel(obs.source)} · ${obs.rawId}",
+                                style = MonoText.small,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val sub = listOfNotNull(
+                                obs.snapshotTag?.let { "快照 $it" },
+                                obs.hfRepoId?.let { "HF: $it" },
+                            ).joinToString(" · ")
+                            if (sub.isNotEmpty()) {
+                                Text(sub, style = MonoText.small, color = ext.textSecondary)
+                            }
+                        }
+                        if (observations.size >= 2 && onSplitObservation != null) {
+                            TextButton(onClick = { onSplitObservation(obs.source, obs.rawId) }) {
+                                Text(stringResource(R.string.action_split))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 操作按钮：查看原文 + 手动合并
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (!model.sourceUrl.isNullOrBlank()) {
+                    Button(
+                        onClick = { runCatching { uriHandler.openUri(model.sourceUrl) } },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_open_source))
+                    }
+                }
+                if (onMergeInto != null && sameVendorCandidates.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { showMergeDialog = true },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_merge_model))
+                    }
                 }
             }
 
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showMergeDialog && onMergeInto != null) {
+        AlertDialog(
+            onDismissRequest = { showMergeDialog = false },
+            title = { Text(stringResource(R.string.merge_dialog_title)) },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                    items(sameVendorCandidates, key = { it.id }) { target ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showMergeDialog = false
+                                    onMergeInto(target.id)
+                                }
+                                .padding(vertical = 10.dp),
+                        ) {
+                            Text(target.displayName, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = ModelFormatters.formatDate(target.sortTimestamp, target.datePrecision),
+                                style = MonoText.small,
+                                color = ext.textSecondary,
+                            )
+                        }
+                        HorizontalDivider(color = ext.border)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMergeDialog = false }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            },
+        )
     }
 }
 

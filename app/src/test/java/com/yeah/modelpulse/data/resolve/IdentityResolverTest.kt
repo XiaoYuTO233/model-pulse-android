@@ -137,4 +137,37 @@ class IdentityResolverTest {
         assertEquals(null, m.inputPricePerM)
         assertEquals(null, m.outputPricePerM)
     }
+
+    @Test
+    fun `手动拆分标记的观测不会被规则重新合并`() {
+        val obs = listOf(
+            RawObservation(
+                source = SourceId.OPENROUTER,
+                rawId = "anthropic/claude-3.7-sonnet",
+                vendorHint = "anthropic",
+                rawName = "Claude 3.7 Sonnet",
+                apiAvailableAt = nowMs - 10_000L,
+                firstSeenAt = nowMs,
+            ),
+            RawObservation(
+                source = SourceId.MODELS_DEV,
+                rawId = "claude-3-7-sonnet",
+                vendorHint = "anthropic",
+                rawName = "Claude 3.7 Sonnet",
+                announcedAt = nowMs - 20_000L,
+                firstSeenAt = nowMs,
+            ),
+        )
+        val splitAlias = listOf(
+            ExistingAlias(
+                source = SourceId.MODELS_DEV,
+                rawId = "claude-3-7-sonnet",
+                modelId = "anthropic/split-models_dev-12345",
+                origin = AliasOrigin.MANUAL,
+                modelFirstSeenAt = nowMs,
+            ),
+        )
+        val res = IdentityResolver.resolve(obs, splitAlias, nowMs)
+        assertEquals(2, res.models.size)
+    }
 }

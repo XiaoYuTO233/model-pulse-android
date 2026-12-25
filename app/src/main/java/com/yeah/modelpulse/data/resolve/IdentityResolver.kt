@@ -67,11 +67,17 @@ object IdentityResolver {
 
             group.forEachIndexed { idx, obs ->
                 val obsKey = obs.raw.source to obs.raw.rawId
-                aliasByObsKey[obsKey]?.let { alias ->
+                val existingAlias = aliasByObsKey[obsKey]
+                existingAlias?.let { alias ->
                     val prev = byExistingModelId.putIfAbsent(alias.modelId, idx)
                     if (prev != null) uf.union(prev, idx)
                     edgeOrigin[idx] = alias.origin
                 }
+
+                // 用户手动拆分的观测不再参与自动规则连边，保持独立
+                val isManuallySplit = existingAlias?.origin == AliasOrigin.MANUAL &&
+                    existingAlias.modelId.contains("/split-")
+                if (isManuallySplit) return@forEachIndexed
 
                 val hf = obs.raw.hfRepoId?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
                 if (hf != null) {

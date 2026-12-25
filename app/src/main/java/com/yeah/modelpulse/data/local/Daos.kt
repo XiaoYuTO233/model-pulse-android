@@ -47,6 +47,12 @@ interface ObservationDao {
     @Query("SELECT * FROM source_observations WHERE source = :source")
     suspend fun getBySource(source: String): List<SourceObservationEntity>
 
+    @Query("SELECT * FROM source_observations WHERE modelId = :modelId")
+    fun observeByModelId(modelId: String): Flow<List<SourceObservationEntity>>
+
+    @Query("SELECT * FROM source_observations WHERE modelId = :modelId")
+    suspend fun getByModelId(modelId: String): List<SourceObservationEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<SourceObservationEntity>)
 
@@ -64,6 +70,12 @@ interface AliasDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<ModelAliasEntity>)
+
+    @Query("UPDATE model_aliases SET modelId = :targetModelId, origin = :origin WHERE modelId = :sourceModelId")
+    suspend fun redirectModel(sourceModelId: String, targetModelId: String, origin: String)
+
+    @Query("UPDATE model_aliases SET modelId = :newModelId, origin = :origin WHERE source = :source AND rawId = :rawId")
+    suspend fun setAlias(source: String, rawId: String, newModelId: String, origin: String)
 }
 
 @Dao

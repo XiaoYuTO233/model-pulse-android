@@ -14,7 +14,15 @@
     <string name="action_back">返回</string>
     <string name="action_clear">清除</string>
     <string name="action_star">收藏</string>
+    <string name="action_unstar">取消收藏</string>
     <string name="action_open_source">查看原文</string>
+    <string name="action_close">关闭</string>
+    <string name="action_split">拆分</string>
+    <string name="action_merge_model">合并至其他模型</string>
+    <string name="action_merge_short">合并</string>
+    <string name="merge_dialog_title">选择合并的目标模型</string>
+    <string name="detail_snapshot_history">快照历史</string>
+    <string name="detail_evidence_title">来源证据（%1$d 条）</string>
 
     <!-- 动态页 -->
     <string name="last_sync_never">上次同步：尚未同步</string>
@@ -58,10 +66,26 @@
     <string name="region_overseas">海外 (%1$d)</string>
     <string name="region_domestic">国产 (%1$d)</string>
     <string name="vendor_no_data">暂无收录模型</string>
+    <string name="vendor_model_count">已收录 %1$d 个 · %2$s</string>
+    <string name="vendor_latest_model">最新：%1$s</string>
+    <string name="vendor_released_today">今天发布</string>
+    <string name="vendor_days_since">距上次 %1$d 天</string>
+    <string name="vendor_detail_empty_body">刷新数据源后，该厂商的模型历史将展示在这里。</string>
 
     <!-- 对比页 -->
     <string name="compare_empty_title">还没有收藏的模型</string>
-    <string name="compare_empty_body">在动态页点击星标收藏模型，勾选 2~3 个即可横向对比。</string>
+    <string name="compare_empty_body">在动态页或厂商页点击星标收藏模型，勾选 2~3 个即可横向对比。</string>
+    <string name="compare_action_ready">横向对比（已选 %1$d 个模型）</string>
+    <string name="compare_action_hint">请勾选 2~%2$d 个模型（当前 %1$d 个）</string>
+    <string name="compare_dialog_title">模型横向对比（%1$d）</string>
+    <string name="compare_row_vendor">厂商</string>
+    <string name="compare_row_release">发布时间</string>
+    <string name="compare_row_context">上下文</string>
+    <string name="compare_row_price">定价(/M)</string>
+    <string name="compare_row_open">开源状态</string>
+    <string name="compare_row_stage">阶段</string>
+    <string name="compare_row_caps">能力</string>
+    <string name="compare_row_summary">摘要</string>
 
     <!-- 设置页 -->
     <string name="settings_section_ai">AI 智能整理与摘要（DeepSeek）</string>
@@ -87,6 +111,9 @@
     <string name="settings_section_data">数据管理</string>
     <string name="settings_show_other_vendors">显示 24 家以外的其他厂商</string>
     <string name="settings_show_other_vendors_desc">默认仅展示主流 24 家厂商模型。</string>
+    <string name="settings_pending_matches">疑似重复（%1$d 组）</string>
+    <string name="settings_pending_match_sub">名称相似度 %1$d%% · 点击可手动合并</string>
     <string name="action_clear_badges">清除 NEW 标记</string>
     <string name="action_clear_cache">清空本地缓存</string>
+    <string name="action_export_json">导出 JSON</string>
 </resources>
