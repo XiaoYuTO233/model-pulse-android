@@ -13,10 +13,17 @@
     <string name="action_settings">设置</string>
     <string name="action_back">返回</string>
     <string name="action_clear">清除</string>
+    <string name="action_star">收藏</string>
+    <string name="action_open_source">查看原文</string>
 
     <!-- 动态页 -->
     <string name="last_sync_never">上次同步：尚未同步</string>
-    <string name="tracking_summary">已追踪：%1$d 家厂商 · %2$d 个模型 · 今日新增 %3$d</string>
+    <string name="last_sync_at">上次同步：%1$s</string>
+    <string name="syncing_now">正在同步数据源…</string>
+    <string name="sync_done_all">同步完成（%1$d/%2$d 个源成功）</string>
+    <string name="sync_done_partial">同步完成（%1$d/%2$d 个源成功），%3$s 失败</string>
+    <string name="sync_failed_all">同步失败：%1$s</string>
+    <string name="tracking_summary">已追踪：%1$d 家厂商 · %2$d 个模型 · 新增 %3$d</string>
     <string name="search_hint">搜索模型名称或厂商</string>
     <string name="filter_all">全部</string>
     <string name="filter_new">新增 (%1$d)</string>
@@ -27,8 +34,23 @@
     <string name="filter_image_video">图像/视频</string>
     <string name="filter_vendor">厂商</string>
     <string name="timeline_empty_title">还没有数据</string>
-    <string name="timeline_empty_body">点击右上角的刷新按钮，开始同步最新的模型发布动态。</string>
-    <string name="sync_not_ready">同步功能将在下一阶段接入</string>
+    <string name="timeline_empty_body">点击右上角的刷新按钮或下拉刷新，开始同步最新的模型发布动态。</string>
+    <string name="timeline_filter_empty_title">没有符合条件的模型</string>
+    <string name="timeline_filter_empty_body">尝试切换筛选标签或清空搜索关键词。</string>
+
+    <!-- 卡片与详情 -->
+    <string name="badge_new">NEW</string>
+    <string name="badge_updated">更新</string>
+    <string name="meta_context">上下文 %1$s</string>
+    <string name="meta_open_weight">开源权重</string>
+    <string name="meta_closed_api">闭源 API</string>
+    <string name="detail_announced_at">官宣日期</string>
+    <string name="detail_api_at">API 上线</string>
+    <string name="detail_weights_at">权重开源</string>
+    <string name="detail_snapshot">最新快照</string>
+    <string name="detail_context">上下文窗口</string>
+    <string name="detail_pricing">定价（输入/输出 每百万）</string>
+    <string name="detail_sources">数据来源</string>
 
     <!-- 厂商页 -->
     <string name="region_all">全部 (%1$d)</string>
