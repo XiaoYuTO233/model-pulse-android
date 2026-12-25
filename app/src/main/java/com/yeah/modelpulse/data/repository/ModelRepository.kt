@@ -13,6 +13,8 @@ import com.yeah.modelpulse.data.local.SourceStatusEntity
 import com.yeah.modelpulse.data.local.SyncDao
 import com.yeah.modelpulse.data.local.SyncRunEntity
 import com.yeah.modelpulse.data.local.UserPrefs
+import com.yeah.modelpulse.data.remote.DeepSeekEnricher
+import com.yeah.modelpulse.data.remote.EnrichCandidate
 import com.yeah.modelpulse.data.remote.FeedFetchContext
 import com.yeah.modelpulse.data.remote.FeedFetchResult
 import com.yeah.modelpulse.data.remote.ModelFeedSource
@@ -24,6 +26,7 @@ import com.yeah.modelpulse.data.resolve.ModelNameParser
 import com.yeah.modelpulse.data.resolve.PreviousModelSnapshot
 import com.yeah.modelpulse.data.resolve.ProviderAliasMap
 import com.yeah.modelpulse.data.resolve.RawObservation
+import com.yeah.modelpulse.data.resolve.SourceId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +48,8 @@ data class SyncSummary(
     val newCount: Int,
     val updatedCount: Int,
     val failures: List<SourceFailure>,
+    val aiEnrichedCount: Int = 0,
+    val aiSkippedReason: String? = null,
 )
 
 @Singleton
@@ -56,10 +61,13 @@ class ModelRepository @Inject constructor(
     private val syncDao: SyncDao,
     private val preferences: AppPreferences,
     private val sources: List<@JvmSuppressWildcards ModelFeedSource>,
+    private val deepSeekEnricher: DeepSeekEnricher,
 ) {
     val models: Flow<List<ModelEntity>> = modelDao.observeAll()
     val userPrefs: Flow<UserPrefs> = preferences.prefs
     val sourceStatuses: Flow<List<SourceStatusEntity>> = syncDao.observeStatuses()
+
+    fun registeredSources(): List<ModelFeedSource> = sources
 
     suspend fun setStarred(id: String, starred: Boolean) = modelDao.setStarred(id, starred)
 
@@ -67,12 +75,49 @@ class ModelRepository @Inject constructor(
 
     suspend fun clearAllBadges() = modelDao.clearAllBadges()
 
+    suspend fun setSourceEnabled(sourceId: String, enabled: Boolean) {
+        val prev = syncDao.getAllStatuses().firstOrNull { it.source == sourceId }
+        syncDao.upsertStatus(
+            prev?.copy(enabled = enabled) ?: SourceStatusEntity(
+                source = sourceId,
+                enabled = enabled,
+                lastRunAt = null,
+                lastDurationMs = null,
+                lastOk = null,
+                lastCount = null,
+                lastError = null,
+                etag = null,
+                firstSyncDone = false,
+            ),
+        )
+    }
+
+    suspend fun clearLocalCache() {
+        database.withTransaction {
+            modelDao.deleteAll()
+            observationDao.deleteAll()
+            // 保留 model_aliases 以保持未来重刷时 ID 稳定；重置各源 etag 以便重新拉取
+            syncDao.getAllStatuses().forEach { s ->
+                syncDao.upsertStatus(s.copy(etag = null, lastCount = 0))
+            }
+        }
+    }
+
+    suspend fun testDeepSeekConnection(overrideKey: String? = null): Result<Long> {
+        val prefs = preferences.current()
+        val key = overrideKey?.trim()?.takeIf(String::isNotEmpty) ?: preferences.getDecryptedApiKey().orEmpty()
+        return deepSeekEnricher.testConnection(
+            apiKey = key,
+            modelId = prefs.aiModelId,
+            endpoint = prefs.aiEndpoint,
+        )
+    }
+
     suspend fun sync(nowMs: Long = System.currentTimeMillis()): SyncSummary {
         val startedAt = nowMs
         val prefs = preferences.current()
         val existingStatuses = syncDao.getAllStatuses().associateBy { it.source }
 
-        // 筛选启用的数据源
         val enabledSources = sources.filter { existingStatuses[it.id]?.enabled ?: true }
         if (enabledSources.isEmpty()) {
             return SyncSummary(0, 0, 0, 0, emptyList())
@@ -84,9 +129,17 @@ class ModelRepository @Inject constructor(
                 async {
                     val prevStatus = existingStatuses[source.id]
                     val t0 = System.currentTimeMillis()
+                    val timeoutMs = if (source.id == SourceId.HF) HF_SOURCE_TIMEOUT_MS else SOURCE_TIMEOUT_MS
                     runCatching {
-                        withTimeout(SOURCE_TIMEOUT_MS) {
-                            source.fetch(FeedFetchContext(etag = prevStatus?.etag, nowMs = nowMs))
+                        withTimeout(timeoutMs) {
+                            source.fetch(
+                                FeedFetchContext(
+                                    etag = prevStatus?.etag,
+                                    useMirror = prefs.useMirror,
+                                    customProxyPrefix = prefs.customProxyPrefix,
+                                    nowMs = nowMs,
+                                ),
+                            )
                         }
                     }.fold(
                         onSuccess = { result ->
@@ -109,7 +162,6 @@ class ModelRepository @Inject constructor(
         val failures = fetchOutcomes.filterIsInstance<SourceOutcome.Fail>()
             .map { SourceFailure(it.source.displayName, it.error) }
 
-        // 若全部源均失败，仅记录状态后返回，不破坏本地既有数据
         if (okCount == 0) {
             fetchOutcomes.filterIsInstance<SourceOutcome.Fail>().forEach { f ->
                 syncDao.upsertStatus(
@@ -129,7 +181,6 @@ class ModelRepository @Inject constructor(
             return SyncSummary(0, enabledSources.size, 0, 0, failures)
         }
 
-        // 读取本地既有状态（用于保留 firstSeenAt、isStarred、aiSummaryZh 与别名稳定）
         val prevObsByKey = observationDao.getAll().associateBy { it.source to it.rawId }
         val prevModelsById = modelDao.getAll().associateBy { it.id }
         val prevAliases = aliasDao.getAll().map { a ->
@@ -142,7 +193,6 @@ class ModelRepository @Inject constructor(
             )
         }
 
-        // 合并本次成功拉取的新观测 + 失败/304 源的本地缓存观测
         val updatedSources = mutableSetOf<String>()
         val freshObsBySource = mutableMapOf<String, List<RawObservation>>()
         val firstSyncSources = mutableSetOf<String>()
@@ -159,22 +209,19 @@ class ModelRepository @Inject constructor(
                         obs.copy(firstSeenAt = existingFirstSeen ?: nowMs, lastSeenAt = nowMs)
                     }
                 }
-                FeedFetchResult.NotModified -> { /* 复用本地已有观测 */ }
+                FeedFetchResult.NotModified -> Unit
             }
         }
 
         val allObservations: List<RawObservation> = buildList {
-            // 1) 未在本次重写的源（失败、304 或已禁用但保留观测），沿用数据库中的观测
             prevObsByKey.values.forEach { entity ->
                 if (entity.source !in updatedSources) {
                     add(entity.toRawObservation())
                 }
             }
-            // 2) 本次成功刷新并有新数据的源
             freshObsBySource.values.forEach { addAll(it) }
         }
 
-        // 在 Default 调度器上执行内存内去重合并管线
         val resolution = withContext(Dispatchers.Default) {
             IdentityResolver.resolve(
                 observations = allObservations,
@@ -185,6 +232,17 @@ class ModelRepository @Inject constructor(
 
         val prevSnapshots = prevModelsById.mapValues { (_, m) ->
             PreviousModelSnapshot(m.id, m.releaseStage, m.latestSnapshotTag)
+        }
+
+        // 记录每个 modelId 对应的最长原始描述，供 DeepSeek 生成摘要参考
+        val descByModelId = mutableMapOf<String, String>()
+        allObservations.forEach { obs ->
+            val modelId = resolution.observationToModelId[obs.source to obs.rawId] ?: return@forEach
+            val desc = obs.description?.takeIf(String::isNotBlank) ?: return@forEach
+            val existing = descByModelId[modelId]
+            if (existing == null || desc.length > existing.length) {
+                descByModelId[modelId] = desc
+            }
         }
 
         var newCount = 0
@@ -233,14 +291,16 @@ class ModelRepository @Inject constructor(
             ModelAliasEntity(it.source, it.rawId, it.modelId, it.origin)
         }
 
-        // 事务写入数据库
+        // 先将规则层结果事务入库，保证 UI 立即显示且不受 AI 失败影响
         database.withTransaction {
             freshObsBySource.forEach { (sourceId, list) ->
                 observationDao.deleteBySource(sourceId)
                 observationDao.upsertAll(
                     list.map { obs ->
                         val vendorId = ProviderAliasMap.normalize(obs.vendorHint)
-                        val parsed = ModelNameParser.parse(obs.rawId)
+                        val parsed = ModelNameParser.parse(
+                            if (obs.source == SourceId.TIMELINE) obs.rawName else obs.rawId,
+                        )
                         SourceObservationEntity(
                             source = obs.source,
                             rawId = obs.rawId,
@@ -277,7 +337,6 @@ class ModelRepository @Inject constructor(
             if (aliasEntities.isNotEmpty()) aliasDao.upsertAll(aliasEntities)
             if (newModelEntities.isNotEmpty()) {
                 modelDao.upsertAll(newModelEntities)
-                // 仅保留本次活跃的模型（当超过 SQLite 999 参数上限时，先过滤小规模或全量替换）
                 val activeIds = newModelEntities.map { it.id }
                 if (activeIds.size <= 900) {
                     modelDao.deleteNotIn(activeIds)
@@ -326,19 +385,70 @@ class ModelRepository @Inject constructor(
                     }
                 }
             }
-
-            syncDao.insertRun(
-                SyncRunEntity(
-                    startedAt = startedAt,
-                    finishedAt = System.currentTimeMillis(),
-                    newCount = newCount,
-                    updatedCount = updatedCount,
-                    aiStatus = "SKIPPED",
-                    rulesVersion = RULES_VERSION,
-                ),
-            )
         }
 
+        // 第二层：可选 DeepSeek 增量摘要与归类（失败自动降级，不影响规则数据）
+        var aiStatus = "DISABLED"
+        var aiEnrichedCount = 0
+        var aiSkippedReason: String? = null
+
+        if (prefs.aiEnabled) {
+            val apiKey = preferences.getDecryptedApiKey()
+            if (apiKey.isNullOrBlank()) {
+                aiStatus = "SKIPPED_NO_KEY"
+                aiSkippedReason = "未填写 API Key"
+            } else {
+                val candidates = selectEnrichCandidates(newModelEntities, descByModelId, nowMs)
+                if (candidates.isEmpty()) {
+                    aiStatus = "NO_INCREMENTAL"
+                } else {
+                    runCatching {
+                        withTimeout(AI_TIMEOUT_MS) {
+                            deepSeekEnricher.enrich(
+                                candidates = candidates,
+                                apiKey = apiKey,
+                                modelId = prefs.aiModelId,
+                                endpoint = prefs.aiEndpoint,
+                            )
+                        }
+                    }.fold(
+                        onSuccess = { res ->
+                            database.withTransaction {
+                                res.items.values.forEach { item ->
+                                    item.summaryZh?.let { modelDao.updateAiSummary(item.id, it) }
+                                    item.vendorId?.let { v ->
+                                        val cur = newModelEntities.firstOrNull { it.id == item.id }
+                                        if (cur?.vendorId == ProviderAliasMap.OTHER_VENDOR_ID) {
+                                            modelDao.updateVendorId(item.id, v)
+                                        }
+                                    }
+                                }
+                            }
+                            if (res.callsMade > 0) {
+                                preferences.recordAiUsage(res.callsMade, res.promptTokens, res.completionTokens)
+                            }
+                            aiEnrichedCount = res.items.size
+                            aiStatus = "OK(${res.items.size})"
+                        },
+                        onFailure = { err ->
+                            aiStatus = "ERROR"
+                            aiSkippedReason = err.message?.take(60) ?: err.javaClass.simpleName
+                        },
+                    )
+                }
+            }
+        }
+
+        syncDao.insertRun(
+            SyncRunEntity(
+                startedAt = startedAt,
+                finishedAt = System.currentTimeMillis(),
+                newCount = newCount,
+                updatedCount = updatedCount,
+                aiStatus = aiStatus,
+                rulesVersion = RULES_VERSION,
+            ),
+        )
         preferences.recordSyncFinished(System.currentTimeMillis())
 
         return SyncSummary(
@@ -347,7 +457,44 @@ class ModelRepository @Inject constructor(
             newCount = newCount,
             updatedCount = updatedCount,
             failures = failures,
+            aiEnrichedCount = aiEnrichedCount,
+            aiSkippedReason = aiSkippedReason,
         )
+    }
+
+    /**
+     * 增量筛选策略：仅挑选尚未生成摘要的模型，优先 NEW/近期发布的主流厂商模型，单次上限 20 条防止超额扣费。
+     */
+    private fun selectEnrichCandidates(
+        models: List<ModelEntity>,
+        descByModelId: Map<String, String>,
+        nowMs: Long,
+    ): List<EnrichCandidate> {
+        val recentCutoff = nowMs - 45L * 24 * 60 * 60 * 1000
+        return models
+            .asSequence()
+            .filter { it.aiSummaryZh.isNullOrBlank() }
+            .filter {
+                it.badge != null ||
+                    (ProviderAliasMap.isTrackedVendor(it.vendorId) && it.sortTimestamp >= recentCutoff)
+            }
+            .sortedWith(
+                compareByDescending<ModelEntity> { it.badge == BadgeType.NEW }
+                    .thenByDescending { it.sortTimestamp },
+            )
+            .take(DeepSeekEnricher.MAX_BATCH_SIZE)
+            .map { m ->
+                EnrichCandidate(
+                    id = m.id,
+                    vendorId = m.vendorId,
+                    displayName = m.displayName,
+                    isOpenWeight = m.isOpenWeight,
+                    contextLength = m.contextLength,
+                    capabilities = m.capabilities.split(',').filter(String::isNotBlank).toSet(),
+                    description = descByModelId[m.id],
+                )
+            }
+            .toList()
     }
 
     private fun SourceObservationEntity.toRawObservation() = RawObservation(
@@ -397,7 +544,9 @@ class ModelRepository @Inject constructor(
     }
 
     companion object {
-        const val RULES_VERSION = 1
-        private const val SOURCE_TIMEOUT_MS = 15_000L
+        const val RULES_VERSION = 2
+        private const val SOURCE_TIMEOUT_MS = 12_000L
+        private const val HF_SOURCE_TIMEOUT_MS = 25_000L
+        private const val AI_TIMEOUT_MS = 25_000L
     }
 }

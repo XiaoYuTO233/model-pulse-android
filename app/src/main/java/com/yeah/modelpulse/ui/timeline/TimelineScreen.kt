@@ -177,23 +177,32 @@ fun TimelineScreen(
 
 @Composable
 private fun SyncStatusBanner(summary: SyncSummary) {
-    if (summary.failures.isEmpty()) return
-    val text = if (summary.succeededSources == 0) {
-        stringResource(R.string.sync_failed_all, summary.failures.joinToString("、") { "${it.sourceName}(${it.reason})" })
-    } else {
-        stringResource(
-            R.string.sync_done_partial,
-            summary.succeededSources,
-            summary.totalSources,
-            summary.failures.joinToString("、") { it.sourceName },
-        )
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+        if (summary.failures.isNotEmpty()) {
+            val text = if (summary.succeededSources == 0) {
+                stringResource(R.string.sync_failed_all, summary.failures.joinToString("、") { "${it.sourceName}(${it.reason})" })
+            } else {
+                stringResource(
+                    R.string.sync_done_partial,
+                    summary.succeededSources,
+                    summary.totalSources,
+                    summary.failures.joinToString("、") { it.sourceName },
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (summary.aiSkippedReason != null) {
+            Text(
+                text = stringResource(R.string.sync_ai_skipped, summary.aiSkippedReason),
+                style = MaterialTheme.typography.labelSmall,
+                color = ModelPulseTheme.extendedColors.textSecondary,
+            )
+        }
     }
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-    )
 }
 
 @Composable

@@ -27,8 +27,9 @@ class OpenRouterSource(
     override val displayName: String = "OpenRouter"
 
     override suspend fun fetch(context: FeedFetchContext): FeedFetchResult = withContext(Dispatchers.IO) {
+        val url = applyProxyPrefix(endpoint, context.customProxyPrefix)
         val reqBuilder = Request.Builder()
-            .url(endpoint)
+            .url(url)
             .header("Accept", "application/json")
         context.etag?.let { reqBuilder.header("If-None-Match", it) }
 

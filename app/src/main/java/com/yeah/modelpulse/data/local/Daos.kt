@@ -31,6 +31,12 @@ interface ModelDao {
 
     @Query("UPDATE models SET badge = NULL WHERE badge IS NOT NULL")
     suspend fun clearAllBadges()
+
+    @Query("UPDATE models SET aiSummaryZh = :summary WHERE id = :id")
+    suspend fun updateAiSummary(id: String, summary: String)
+
+    @Query("UPDATE models SET vendorId = :vendorId WHERE id = :id")
+    suspend fun updateVendorId(id: String, vendorId: String)
 }
 
 @Dao
@@ -46,6 +52,9 @@ interface ObservationDao {
 
     @Query("DELETE FROM source_observations WHERE source = :source")
     suspend fun deleteBySource(source: String)
+
+    @Query("DELETE FROM source_observations")
+    suspend fun deleteAll()
 }
 
 @Dao

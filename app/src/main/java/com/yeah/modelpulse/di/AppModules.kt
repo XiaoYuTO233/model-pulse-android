@@ -7,6 +7,9 @@ import com.yeah.modelpulse.data.local.ModelDao
 import com.yeah.modelpulse.data.local.ModelPulseDatabase
 import com.yeah.modelpulse.data.local.ObservationDao
 import com.yeah.modelpulse.data.local.SyncDao
+import com.yeah.modelpulse.data.remote.DeepSeekEnricher
+import com.yeah.modelpulse.data.remote.HuggingFaceSource
+import com.yeah.modelpulse.data.remote.LlmTimelineSource
 import com.yeah.modelpulse.data.remote.ModelFeedSource
 import com.yeah.modelpulse.data.remote.ModelsDevSource
 import com.yeah.modelpulse.data.remote.OpenRouterSource
@@ -57,8 +60,14 @@ object AppModules {
 
     @Provides
     @Singleton
-    fun provideFeedSources(client: OkHttpClient): List<ModelFeedSource> = listOf(
+    fun provideFeedSources(client: OkHttpClient): List<@JvmSuppressWildcards ModelFeedSource> = listOf(
         OpenRouterSource(client),
         ModelsDevSource(client),
+        LlmTimelineSource(client),
+        HuggingFaceSource(client),
     )
+
+    @Provides
+    @Singleton
+    fun provideDeepSeekEnricher(client: OkHttpClient): DeepSeekEnricher = DeepSeekEnricher(client)
 }

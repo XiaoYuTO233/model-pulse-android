@@ -23,6 +23,7 @@
     <string name="sync_done_all">同步完成（%1$d/%2$d 个源成功）</string>
     <string name="sync_done_partial">同步完成（%1$d/%2$d 个源成功），%3$s 失败</string>
     <string name="sync_failed_all">同步失败：%1$s</string>
+    <string name="sync_ai_skipped">AI 摘要已跳过：%1$s</string>
     <string name="tracking_summary">已追踪：%1$d 家厂商 · %2$d 个模型 · 新增 %3$d</string>
     <string name="search_hint">搜索模型名称或厂商</string>
     <string name="filter_all">全部</string>
@@ -64,12 +65,28 @@
 
     <!-- 设置页 -->
     <string name="settings_section_ai">AI 智能整理与摘要（DeepSeek）</string>
-    <string name="settings_ai_desc">填写自己的 API Key 后，仅为新增模型生成中文摘要，不会重复扣费。</string>
-    <string name="settings_section_network">网络</string>
-    <string name="settings_network_desc">直连 / 镜像切换，适用于 Hugging Face 与 GitHub 数据源。</string>
-    <string name="settings_section_sources">数据源</string>
-    <string name="settings_sources_desc">OpenRouter、models.dev、AI-Model-LLM-Timeline、Hugging Face 的状态与开关。</string>
+    <string name="settings_ai_enable">开启 AI 增量摘要</string>
+    <string name="settings_ai_desc">填写自己的 API Key 后，仅为新增模型生成中文摘要，不重复扣费。</string>
+    <string name="settings_api_key_hint">输入 DeepSeek API Key</string>
+    <string name="settings_api_key_saved_hint">API Key 已加密保存（输入新值可覆盖）</string>
+    <string name="settings_ai_model_id">模型 ID（默认 deepseek-chat）</string>
+    <string name="settings_ai_usage">本月统计（%1$s）：调用 %2$d 次 · 输入 %3$d / 输出 %4$d Tokens</string>
+    <string name="action_save">保存</string>
+    <string name="action_save_key">保存 Key</string>
+    <string name="action_clear_key">清除 Key</string>
+    <string name="action_test_connection">测试连接</string>
+    <string name="action_testing">测试中…</string>
+    <string name="settings_section_network">网络与镜像</string>
+    <string name="settings_use_mirror">使用国内镜像源</string>
+    <string name="settings_network_desc">Hugging Face 切换至 hf-mirror.com，LLM-Timeline 切换至 jsDelivr。</string>
+    <string name="settings_proxy_prefix">自定义代理前缀（可选，留空直连）</string>
+    <string name="settings_section_sources">数据源状态</string>
+    <string name="source_status_ok">最近成功 · %1$d 条 · %2$d ms</string>
+    <string name="source_status_fail">最近失败：%1$s</string>
+    <string name="source_status_never">尚未同步</string>
     <string name="settings_section_data">数据管理</string>
-    <string name="settings_data_desc">清除 NEW 标记、清空本地缓存、导出 JSON。</string>
-    <string name="settings_coming_soon">即将推出</string>
+    <string name="settings_show_other_vendors">显示 24 家以外的其他厂商</string>
+    <string name="settings_show_other_vendors_desc">默认仅展示主流 24 家厂商模型。</string>
+    <string name="action_clear_badges">清除 NEW 标记</string>
+    <string name="action_clear_cache">清空本地缓存</string>
 </resources>
