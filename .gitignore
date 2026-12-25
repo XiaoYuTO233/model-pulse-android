@@ -16,6 +16,8 @@ local.properties
 secrets.properties
 *.keystore
 *.jks
+*.p12
+keystore/
 google-services.json
 
 # IDE

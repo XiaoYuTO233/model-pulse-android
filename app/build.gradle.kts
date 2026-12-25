@@ -1,9 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+}
+
+val secretsProps = Properties().apply {
+    val f = rootProject.file("secrets.properties")
+    if (f.isFile) f.inputStream().use(::load)
 }
 
 android {
@@ -23,11 +30,39 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            val debugP12 = rootProject.file("keystore/debug.p12")
+            if (debugP12.isFile) {
+                storeFile = debugP12
+                storeType = "PKCS12"
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+        val releaseStorePath = secretsProps.getProperty("release.storeFile")
+        val releaseFile = releaseStorePath?.let { rootProject.file(it) }
+        if (releaseFile != null && releaseFile.isFile) {
+            create("release") {
+                storeFile = releaseFile
+                storeType = secretsProps.getProperty("release.storeType", "PKCS12")
+                storePassword = secretsProps.getProperty("release.storePassword")
+                keyAlias = secretsProps.getProperty("release.keyAlias")
+                keyPassword = secretsProps.getProperty("release.keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
