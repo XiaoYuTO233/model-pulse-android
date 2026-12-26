@@ -32,7 +32,7 @@ object AppModules {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): ModelPulseDatabase =
         Room.databaseBuilder(context, ModelPulseDatabase::class.java, "model_pulse.db")
-            .fallbackToDestructiveMigration(dropAllTables = true)
+            .addMigrations(ModelPulseDatabase.MIGRATION_1_2)
             .build()
 
     @Provides

@@ -1,0 +1,872 @@
+{
+  "mistral": {
+    "doc": "https://docs.mistral.ai/getting-started/models/",
+    "models": {
+      "zai-glm-5-4": {
+        "id": "zai-glm-5-4",
+        "name": "GLM-5.4",
+        "family": "glm",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-11-23",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 128000
+        },
+        "cost": {
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.18
+        },
+        "canonical_model_id": "zhipuai/glm-5.4"
+      },
+      "zai-glm-5-3": {
+        "id": "zai-glm-5-3",
+        "name": "GLM-5.3",
+        "family": "glm",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-08-14",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "cost": {
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.14
+        },
+        "canonical_model_id": "zhipuai/glm-5.3"
+      },
+      "zai-glm-5-3-flash": {
+        "id": "zai-glm-5-3-flash",
+        "name": "GLM-5.3-Flash",
+        "family": "glm-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-08-26",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "cost": {
+          "input": 0.15,
+          "output": 0.5,
+          "cache_read": 0.03
+        },
+        "canonical_model_id": "zhipuai/glm-5.3-flash"
+      },
+      "deepseek-v4-1-flash-1017": {
+        "id": "deepseek-v4-1-flash-1017",
+        "name": "DeepSeek V4.1 Flash 1017",
+        "family": "deepseek-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-10-17",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 128000
+        },
+        "cost": {
+          "input": 0.3,
+          "output": 1.2,
+          "cache_read": 0.007
+        },
+        "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "mistral-medium-2604": {
+        "id": "mistral-medium-2604",
+        "name": "Mistral Medium 3.5",
+        "family": "mistral-medium",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-04-28",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 262144,
+          "output": 262144
+        },
+        "cost": {
+          "input": 1.5,
+          "output": 7.5,
+          "cache_read": 0.15
+        }
+      }
+    }
+  },
+  "zai": {
+    "doc": "https://docs.z.ai/guides/overview/pricing",
+    "models": {
+      "glm-5.2": {
+        "id": "glm-5.2",
+        "name": "GLM-5.2",
+        "family": "glm",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-06-16",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1000000,
+          "output": 131072
+        },
+        "cost": {
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.26,
+          "cache_write": 0
+        },
+        "canonical_model_id": "zhipuai/glm-5.2"
+      },
+      "glm-5.3-flash": {
+        "id": "glm-5.3-flash",
+        "name": "GLM-5.3-Flash",
+        "family": "glm-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-08-26",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1000000,
+          "output": 131072
+        },
+        "cost": {
+          "input": 0.15,
+          "output": 0.5,
+          "cache_read": 0.03,
+          "cache_write": 0
+        },
+        "canonical_model_id": "zhipuai/glm-5.3-flash"
+      },
+      "glm-5.3": {
+        "id": "glm-5.3",
+        "name": "GLM-5.3",
+        "family": "glm",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-08-14",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1000000,
+          "output": 131072
+        },
+        "cost": {
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.26,
+          "cache_write": 0
+        },
+        "canonical_model_id": "zhipuai/glm-5.3"
+      },
+      "glm-5.4": {
+        "id": "glm-5.4",
+        "name": "GLM-5.4",
+        "family": "glm",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-11-23",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1000000,
+          "output": 131072
+        },
+        "cost": {
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.26,
+          "cache_write": 0
+        },
+        "canonical_model_id": "zhipuai/glm-5.4"
+      }
+    }
+  },
+  "deepseek": {
+    "doc": "https://api-docs.deepseek.com/quick_start/pricing",
+    "models": {
+      "deepseek-v4-flash-vision-exp": {
+        "id": "deepseek-v4-flash-vision-exp",
+        "name": "DeepSeek V4 Flash Vision Exp",
+        "family": "deepseek-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-12-14",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 393216
+        },
+        "cost": {
+          "input": 0.15,
+          "output": 0.6,
+          "reasoning": 0.6,
+          "cache_read": 0.003
+        },
+        "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214"
+      },
+      "deepseek-v4-flash": {
+        "id": "deepseek-v4-flash",
+        "name": "DeepSeek V4 Flash",
+        "family": "deepseek-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-12-14",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 393216
+        },
+        "cost": {
+          "input": 0.15,
+          "output": 0.6,
+          "reasoning": 0.6,
+          "cache_read": 0.003
+        },
+        "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214"
+      },
+      "deepseek-flash": {
+        "id": "deepseek-flash",
+        "name": "DeepSeek V4.1 Flash 1214",
+        "family": "deepseek-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-12-14",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 393216
+        },
+        "cost": {
+          "input": 0.15,
+          "output": 0.6,
+          "reasoning": 0.6,
+          "cache_read": 0.003
+        },
+        "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214"
+      },
+      "deepseek-v4-pro": {
+        "id": "deepseek-v4-pro",
+        "name": "DeepSeek V4 Pro",
+        "family": "deepseek-pro",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-08-13",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 393216
+        },
+        "cost": {
+          "input": 0.66,
+          "output": 1.98,
+          "reasoning": 1.98,
+          "cache_read": 0.022
+        },
+        "canonical_model_id": "deepseek/deepseek-v4-pro-0813"
+      }
+    }
+  },
+  "nvidia": {
+    "doc": "https://docs.api.nvidia.com/nim/",
+    "models": {
+      "z-ai/glm-5.3-flash": {
+        "id": "z-ai/glm-5.3-flash",
+        "name": "GLM-5.3-Flash",
+        "family": "glm-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-08-26",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1000000,
+          "output": 131072
+        },
+        "cost": {
+          "input": 0,
+          "output": 0
+        },
+        "canonical_model_id": "zhipuai/glm-5.3-flash"
+      },
+      "qwen/qwen-image": {
+        "id": "qwen/qwen-image",
+        "name": "Qwen Image",
+        "family": "qwen-image",
+        "reasoning": false,
+        "tool_call": false,
+        "release_date": "2025-08-07",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "image"
+          ]
+        },
+        "open_weights": false,
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "cost": {
+          "input": 0,
+          "output": 0
+        }
+      },
+      "thinkingmachines/inkling-2-small": {
+        "id": "thinkingmachines/inkling-2-small",
+        "name": "Inkling 2 Small",
+        "family": "inkling-small",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-11-05",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "cost": {
+          "input": 0,
+          "output": 0
+        },
+        "canonical_model_id": "thinkingmachines/inkling-2-small"
+      },
+      "thinkingmachines/inkling-2-mini": {
+        "id": "thinkingmachines/inkling-2-mini",
+        "name": "Inkling 2 Mini",
+        "family": "inkling-mini",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-11-20",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 65536
+        },
+        "cost": {
+          "input": 0,
+          "output": 0
+        },
+        "canonical_model_id": "thinkingmachines/inkling-2-mini"
+      },
+      "nvidia/studiovoice": {
+        "id": "nvidia/studiovoice",
+        "name": "studiovoice",
+        "reasoning": false,
+        "tool_call": false,
+        "release_date": "2024-10-03",
+        "modalities": {
+          "input": [
+            "audio"
+          ],
+          "output": [
+            "audio"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "cost": {
+          "input": 0,
+          "output": 0
+        }
+      }
+    }
+  },
+  "alibaba-cn": {
+    "doc": "https://www.alibabacloud.com/help/en/model-studio/models",
+    "models": {
+      "deepseek-v4.1-flash-1214": {
+        "id": "deepseek-v4.1-flash-1214",
+        "name": "DeepSeek V4.1 Flash 1214",
+        "family": "deepseek-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-12-14",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1000000,
+          "output": 393216
+        },
+        "cost": {
+          "input": 0.298429,
+          "output": 1.193717,
+          "cache_read": 0.005969
+        },
+        "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214"
+      },
+      "qwen3.5-27b": {
+        "id": "qwen3.5-27b",
+        "name": "Qwen3.5 27B",
+        "family": "qwen",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-02-23",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 262144,
+          "output": 65536
+        },
+        "cost": {
+          "input": 0.08983,
+          "output": 0.718638,
+          "tiers": [
+            {
+              "input": 0.269489,
+              "output": 2.155915,
+              "tier": {
+                "type": "context",
+                "size": 128000
+              }
+            }
+          ]
+        },
+        "canonical_model_id": "alibaba/qwen3.5-27b"
+      },
+      "tongyi-intent-detect-v3": {
+        "id": "tongyi-intent-detect-v3",
+        "name": "Tongyi Intent Detect V3",
+        "family": "tongyi",
+        "reasoning": false,
+        "tool_call": false,
+        "release_date": "2024-01",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": false,
+        "limit": {
+          "context": 8192,
+          "output": 1024
+        },
+        "cost": {
+          "input": 0.058,
+          "output": 0.144
+        }
+      },
+      "glm-5.4": {
+        "id": "glm-5.4",
+        "name": "GLM-5.4",
+        "family": "glm",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-11-23",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "cost": {
+          "input": 1.19672,
+          "output": 4.188521,
+          "cache_read": 0.29918
+        },
+        "canonical_model_id": "zhipuai/glm-5.4"
+      }
+    }
+  },
+  "volcengine": {
+    "doc": "https://www.volcengine.com/docs/82379/1330310",
+    "models": {
+      "deepseek-v4-1-flash-economy-261017": {
+        "id": "deepseek-v4-1-flash-economy-261017",
+        "name": "DeepSeek V4.1 Flash 1017 Economy",
+        "family": "deepseek-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-10-17",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "input": 1048576,
+          "output": 393216
+        },
+        "cost": {
+          "input": 0.11977,
+          "output": 0.47909,
+          "cache_read": 0.0024
+        },
+        "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "deepseek-v4-1-flash-261017": {
+        "id": "deepseek-v4-1-flash-261017",
+        "name": "DeepSeek V4.1 Flash 1017",
+        "family": "deepseek-flash",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-10-17",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": true,
+        "limit": {
+          "context": 1048576,
+          "input": 1048576,
+          "output": 393216
+        },
+        "cost": {
+          "input": 0.14972,
+          "output": 0.59886,
+          "cache_read": 0.00299
+        },
+        "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017"
+      }
+    }
+  },
+  "amazon-bedrock": {
+    "doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/models-supported.html",
+    "models": {
+      "anthropic.claude-sonnet-4-6": {
+        "id": "anthropic.claude-sonnet-4-6",
+        "name": "Claude Sonnet 4.6",
+        "family": "claude-sonnet",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2026-02-17",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": false,
+        "limit": {
+          "context": 1000000,
+          "output": 128000
+        },
+        "cost": {
+          "input": 3.3,
+          "output": 16.5,
+          "cache_read": 0.33,
+          "cache_write": 4.125
+        },
+        "canonical_model_id": "anthropic/claude-sonnet-4-6"
+      },
+      "amazon.nova-2-lite-v1:0": {
+        "id": "amazon.nova-2-lite-v1:0",
+        "name": "Nova 2 Lite",
+        "family": "nova-lite",
+        "reasoning": true,
+        "tool_call": true,
+        "release_date": "2025-12-02",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": false,
+        "limit": {
+          "context": 1000000,
+          "output": 65535
+        },
+        "cost": {
+          "input": 0.33,
+          "output": 2.75,
+          "cache_read": 0.0825,
+          "cache_write": 0
+        },
+        "canonical_model_id": "amazon/nova-2-lite"
+      },
+      "amazon.nova-pro-v1:0": {
+        "id": "amazon.nova-pro-v1:0",
+        "name": "Nova Pro",
+        "family": "nova-pro",
+        "reasoning": false,
+        "tool_call": true,
+        "release_date": "2024-12-03",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": false,
+        "limit": {
+          "context": 300000,
+          "output": 10000
+        },
+        "cost": {
+          "input": 0.8,
+          "output": 3.2,
+          "cache_read": 0.2,
+          "cache_write": 0
+        },
+        "canonical_model_id": "amazon/nova-pro"
+      },
+      "amazon.nova-lite-v1:0": {
+        "id": "amazon.nova-lite-v1:0",
+        "name": "Nova Lite",
+        "family": "nova-lite",
+        "reasoning": false,
+        "tool_call": true,
+        "release_date": "2024-12-03",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video",
+            "pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": false,
+        "limit": {
+          "context": 300000,
+          "output": 10000
+        },
+        "cost": {
+          "input": 0.06,
+          "output": 0.24,
+          "cache_read": 0.015,
+          "cache_write": 0
+        },
+        "canonical_model_id": "amazon/nova-lite"
+      },
+      "amazon.nova-micro-v1:0": {
+        "id": "amazon.nova-micro-v1:0",
+        "name": "Nova Micro",
+        "family": "nova-micro",
+        "reasoning": false,
+        "tool_call": true,
+        "release_date": "2024-12-03",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "open_weights": false,
+        "limit": {
+          "context": 128000,
+          "output": 10000
+        },
+        "cost": {
+          "input": 0.035,
+          "output": 0.14,
+          "cache_read": 0.00875,
+          "cache_write": 0
+        },
+        "canonical_model_id": "amazon/nova-micro"
+      }
+    }
+  }
+}

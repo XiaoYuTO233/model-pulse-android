@@ -230,14 +230,14 @@ internal fun JsonReader.nextDoubleOrNull(): Double? =
         null
     }
 
-internal fun JsonReader.readStringArray(out: MutableSet<String>) {
+internal fun JsonReader.readStringArray(out: MutableSet<String>, lowercase: Boolean = true) {
     if (peek() != JsonToken.BEGIN_ARRAY) {
         skipValue()
         return
     }
     beginArray()
     while (hasNext()) {
-        nextStringOrNull()?.lowercase()?.let(out::add)
+        nextStringOrNull()?.let { out.add(if (lowercase) it.lowercase() else it) }
     }
     endArray()
 }

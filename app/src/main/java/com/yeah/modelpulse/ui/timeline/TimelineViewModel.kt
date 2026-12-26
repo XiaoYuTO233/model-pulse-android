@@ -82,7 +82,7 @@ class TimelineViewModel @Inject constructor(
         }
 
     val state: StateFlow<TimelineUiState> = combine(
-        repository.models,
+        repository.catalogModels,
         repository.userPrefs,
         controls,
         selectedObservations,

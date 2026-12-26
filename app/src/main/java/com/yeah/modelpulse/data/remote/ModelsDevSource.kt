@@ -5,6 +5,7 @@ import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import com.yeah.modelpulse.data.resolve.DatePrecision
 import com.yeah.modelpulse.data.resolve.Modality
+import com.yeah.modelpulse.data.resolve.ObservationRules
 import com.yeah.modelpulse.data.resolve.ProviderAliasMap
 import com.yeah.modelpulse.data.resolve.RawObservation
 import com.yeah.modelpulse.data.resolve.SourceId
@@ -19,7 +20,7 @@ import okhttp3.Request
 
 /**
  * models.dev 开源模型数据库（约 7.5 MB）。
- * 流式解析：仅展开一方白名单 Key，其余 300+ 转售平台直接 skipValue()；
+ * 流式解析：仅展开服务白名单；每条记录独立解析开发者与型号。
  * `amazon-bedrock` 仅保留以 `amazon.` 开头的模型；支持 ETag / 304。
  */
 class ModelsDevSource(
@@ -55,7 +56,7 @@ class ModelsDevSource(
             jr.beginObject()
             while (jr.hasNext()) {
                 val providerKey = jr.nextName()
-                if (providerKey !in ProviderAliasMap.modelsDevFirstPartyKeys || jr.peek() != JsonToken.BEGIN_OBJECT) {
+                if (providerKey !in ProviderAliasMap.modelsDevServiceKeys || jr.peek() != JsonToken.BEGIN_OBJECT) {
                     jr.skipValue()
                     continue
                 }
@@ -120,6 +121,7 @@ class ModelsDevSource(
         var id: String? = null
         var name: String? = null
         var family: String? = null
+        var canonicalModelId: String? = null
         var description: String? = null
         var reasoning = false
         var toolCall = false
@@ -137,6 +139,7 @@ class ModelsDevSource(
                 "id" -> id = jr.nextStringOrNull()
                 "name" -> name = jr.nextStringOrNull()
                 "family" -> family = jr.nextStringOrNull()
+                "canonical_model_id" -> canonicalModelId = jr.nextStringOrNull()
                 "description" -> description = jr.nextStringOrNull()
                 "reasoning" -> reasoning = jr.nextBooleanOrNull() == true
                 "tool_call" -> toolCall = jr.nextBooleanOrNull() == true
@@ -210,17 +213,19 @@ class ModelsDevSource(
             else -> Modality.LLM
         }
 
-        val announcedAt = parseIsoDateMs(releaseDate)
-        val payloadHash = "$uniqueRawId|$name|$releaseDate|$contextLimit|$inputCost|$outputCost|$openWeights"
+        // 保留源记录日期；融合层根据归属判断是否进入厂商发布时间线。
+        val serviceReleaseAt = parseIsoDateMs(releaseDate)
+        val payloadHash = "$uniqueRawId|$name|$releaseDate|$contextLimit|$inputCost|$outputCost|$openWeights|$family|$canonicalModelId|$capabilities"
             .hashCode().toString()
 
-        return RawObservation(
+        val observation = RawObservation(
             source = SourceId.MODELS_DEV,
             rawId = uniqueRawId,
             vendorHint = providerKey,
             rawName = name?.takeIf(String::isNotBlank) ?: rawModelId,
             familyHint = family,
-            announcedAt = announcedAt,
+            canonicalModelId = canonicalModelId,
+            announcedAt = serviceReleaseAt,
             datePrecision = DatePrecision.DAY,
             contextLength = contextLimit,
             inputPricePerM = inputCost,
@@ -233,6 +238,7 @@ class ModelsDevSource(
             firstSeenAt = nowMs,
             lastSeenAt = nowMs,
         )
+        return observation.copy(vendorHint = ObservationRules.vendor(observation))
     }
 
     private fun parseIsoDateMs(dateStr: String?): Long? {

@@ -7,6 +7,7 @@ data class PreviousModelSnapshot(
     val id: String,
     val releaseStage: String,
     val latestSnapshotTag: String?,
+    val latestSnapshotAt: Long? = null,
 )
 
 /**
@@ -27,7 +28,7 @@ object BadgeCalculator {
         existingModels: Map<String, PreviousModelSnapshot>,
         nowMs: Long,
     ): String? {
-        if (isInitialAppSync) return null
+        if (isInitialAppSync || model.vendorId == ProviderAliasMap.OTHER_VENDOR_ID) return null
 
         val prev = existingModels[model.id]
         if (prev == null) {
@@ -36,14 +37,15 @@ object BadgeCalculator {
                 return null
             }
             // 仅对近 30 天内公开的模型标 NEW，防止回填历史模型误报
-            return if (nowMs - model.sortTimestamp <= NEW_WINDOW_MS) BadgeType.NEW else null
+            return if (model.hasReleaseEvidence && nowMs - model.sortTimestamp <= NEW_WINDOW_MS) BadgeType.NEW else null
         }
 
         // 已知模型出现新快照，或阶段升级（如 PREVIEW -> GA） -> UPDATED
         val stageUpgraded = ReleaseStage.rank(model.releaseStage) > ReleaseStage.rank(prev.releaseStage)
-        val newSnapshot = model.latestSnapshotTag != null &&
-            prev.latestSnapshotTag != null &&
-            model.latestSnapshotTag != prev.latestSnapshotTag
+        val laterSnapshot = prev.latestSnapshotAt == null ||
+            (model.latestSnapshotAt != null && model.latestSnapshotAt >= prev.latestSnapshotAt)
+        val newSnapshot = laterSnapshot && model.latestSnapshotTag != null &&
+            model.latestSnapshotTag.replace("-", "") != prev.latestSnapshotTag?.replace("-", "")
         return if (stageUpgraded || newSnapshot) BadgeType.UPDATED else null
     }
 }

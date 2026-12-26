@@ -1,0 +1,282 @@
+[
+  {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "private": false,
+    "tags": [
+      "transformers",
+      "safetensors",
+      "deepseek_v41",
+      "text-generation",
+      "image-text-to-text",
+      "conversational",
+      "license:mit",
+      "eval-results",
+      "endpoints_compatible",
+      "8-bit",
+      "fp8",
+      "deploy:azure",
+      "region:us"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "createdAt": "2026-12-12T15:40:56.000Z"
+  },
+  {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "private": false,
+    "tags": [
+      "transformers",
+      "safetensors",
+      "deepseek_v41",
+      "text-generation",
+      "image-text-to-text",
+      "conversational",
+      "license:mit",
+      "eval-results",
+      "endpoints_compatible",
+      "8-bit",
+      "fp8",
+      "deploy:azure",
+      "deploy:sagemaker",
+      "region:us"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "createdAt": "2026-10-17T02:40:38.000Z"
+  },
+  {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash",
+    "private": false,
+    "tags": [
+      "transformers",
+      "safetensors",
+      "deepseek_v41",
+      "text-generation",
+      "image-text-to-text",
+      "conversational",
+      "license:mit",
+      "eval-results",
+      "endpoints_compatible",
+      "8-bit",
+      "fp8",
+      "deploy:azure",
+      "deploy:sagemaker",
+      "region:us"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "createdAt": "2026-09-10T02:17:58.000Z"
+  },
+  {
+    "id": "deepseek-ai/DeepSeek-V4-Flash-Vision-Exp",
+    "private": false,
+    "tags": [
+      "transformers",
+      "safetensors",
+      "deepseek_v4",
+      "text-generation",
+      "image-text-to-text",
+      "license:mit",
+      "eval-results",
+      "endpoints_compatible",
+      "8-bit",
+      "fp8",
+      "region:us"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "createdAt": "2026-08-31T06:16:18.000Z"
+  },
+  {
+    "id": "deepseek-ai/DeepSeek-V4-Pro-0813",
+    "private": false,
+    "tags": [
+      "transformers",
+      "safetensors",
+      "deepseek_v4",
+      "text-generation",
+      "arxiv:2606.19348",
+      "license:mit",
+      "eval-results",
+      "endpoints_compatible",
+      "8-bit",
+      "fp8",
+      "region:us"
+    ],
+    "pipeline_tag": "text-generation",
+    "createdAt": "2026-08-13T03:05:06.000Z"
+  },
+  {
+    "id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+    "private": false,
+    "tags": [
+      "transformers",
+      "safetensors",
+      "deepseek_v4",
+      "text-generation",
+      "arxiv:2606.19348",
+      "license:mit",
+      "eval-results",
+      "endpoints_compatible",
+      "8-bit",
+      "fp8",
+      "deploy:azure",
+      "deploy:sagemaker",
+      "region:us"
+    ],
+    "pipeline_tag": "text-generation",
+    "createdAt": "2026-07-31T07:30:24.000Z"
+  },
+  {
+    "id": "deepseek-ai/eagle3_gemma4_12b_ttt7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "gemma4_unified_text",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:37:17.000Z"
+  },
+  {
+    "id": "deepseek-ai/eagle3_qwen3_14b_ttt7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "qwen3",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:36:20.000Z"
+  },
+  {
+    "id": "deepseek-ai/eagle3_qwen3_8b_ttt7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "qwen3",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:35:29.000Z"
+  },
+  {
+    "id": "deepseek-ai/eagle3_qwen3_4b_ttt7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "qwen3",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:34:59.000Z"
+  },
+  {
+    "id": "deepseek-ai/dflash_gemma4_12b_block7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "gemma4_text",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:33:24.000Z"
+  },
+  {
+    "id": "deepseek-ai/dflash_qwen3_14b_block7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "qwen3",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:31:30.000Z"
+  },
+  {
+    "id": "deepseek-ai/dflash_qwen3_8b_block7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "qwen3",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:30:07.000Z"
+  },
+  {
+    "id": "deepseek-ai/dflash_qwen3_4b_block7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "qwen3",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:29:12.000Z"
+  },
+  {
+    "id": "deepseek-ai/dspark_gemma4_12b_block7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "gemma4_text",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:27:36.000Z"
+  },
+  {
+    "id": "deepseek-ai/dspark_qwen3_14b_block7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "qwen3",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:25:33.000Z"
+  },
+  {
+    "id": "deepseek-ai/dspark_qwen3_8b_block7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "qwen3",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T12:24:08.000Z"
+  },
+  {
+    "id": "deepseek-ai/dspark_qwen3_4b_block7",
+    "private": false,
+    "tags": [
+      "safetensors",
+      "qwen3",
+      "region:us"
+    ],
+    "createdAt": "2026-06-28T11:29:16.000Z"
+  },
+  {
+    "id": "deepseek-ai/DeepSeek-V4-Pro-DSpark",
+    "private": false,
+    "tags": [
+      "transformers",
+      "safetensors",
+      "deepseek_v4",
+      "text-generation",
+      "arxiv:2606.19348",
+      "license:mit",
+      "endpoints_compatible",
+      "8-bit",
+      "fp8",
+      "region:us"
+    ],
+    "pipeline_tag": "text-generation",
+    "createdAt": "2026-06-27T03:02:56.000Z"
+  },
+  {
+    "id": "deepseek-ai/DeepSeek-V4-Flash-DSpark",
+    "private": false,
+    "tags": [
+      "transformers",
+      "safetensors",
+      "deepseek_v4",
+      "text-generation",
+      "arxiv:2606.19348",
+      "license:mit",
+      "endpoints_compatible",
+      "8-bit",
+      "fp8",
+      "region:us"
+    ],
+    "pipeline_tag": "text-generation",
+    "createdAt": "2026-06-27T02:27:36.000Z"
+  }
+]

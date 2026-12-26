@@ -1,0 +1,44 @@
+{
+  "events": [
+    {
+      "id": "deep-2026-10-17-deepseek-v4-1-flash-1017-model_update",
+      "company": "deep",
+      "date": "2026-10-17",
+      "title": "DeepSeek-V4.1-Flash-1017",
+      "models": [
+        "DeepSeek-V4.1-Flash-1017"
+      ],
+      "availability": "open",
+      "capabilities": [
+        "Multimodal",
+        "Reasoning",
+        "Coding"
+      ],
+      "source": "https://api-docs.deepseek.com/news/news261017/",
+      "verification": "verified",
+      "event_type": "model_update",
+      "notes": "Separate October 17 checkpoint improving reasoning, coding and agent performance over original September 10 V4.1 Flash. Official model weights released; same deepseek-flash API alias now routes to -1017.",
+      "related_model": "DeepSeek-V4.1-Flash",
+      "weight_source": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017"
+    },
+    {
+      "id": "glm-2026-11-23-glm-5-4",
+      "company": "glm",
+      "date": "2026-11-23",
+      "title": "GLM-5.4",
+      "models": [
+        "GLM-5.4"
+      ],
+      "availability": "closed",
+      "capabilities": [
+        "Multimodal",
+        "Reasoning",
+        "Coding"
+      ],
+      "source": "https://z.ai/blog/glm-5.4",
+      "verification": "verified",
+      "event_type": "model_release",
+      "notes": "First available November 23 via GLM Coding Plan, ZCode and Z.ai Chat. Z.ai listed the general API as coming soon and plans to publish weights after safety hardening. Weight publication is unscheduled."
+    }
+  ]
+}

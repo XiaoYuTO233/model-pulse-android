@@ -5,11 +5,14 @@ import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import com.yeah.modelpulse.data.resolve.DatePrecision
 import com.yeah.modelpulse.data.resolve.Modality
+import com.yeah.modelpulse.data.resolve.ObservationRules
 import com.yeah.modelpulse.data.resolve.RawObservation
 import com.yeah.modelpulse.data.resolve.SourceId
 import java.io.IOException
 import java.io.Reader
 import java.time.Instant
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -23,7 +26,7 @@ import okhttp3.Request
 /**
  * Hugging Face 官方组织接口数据源（开源权重补盲）。
  * - 使用 Semaphore(4) 并发限流拉取各官方组织最新仓库；
- * - 优先使用 HF tags（base_model:quantized/finetune/adapter/merge）过滤衍生仓库，再用正则兜底；
+ * - 保留 HF 元数据，并标记独立模型、加速权重及衍生仓库；
  * - 支持 hf-mirror.com 国内镜像切换。
  */
 class HuggingFaceSource(
@@ -41,20 +44,22 @@ class HuggingFaceSource(
         val base = (if (context.useMirror) mirrorBaseUrl else directBaseUrl).trimEnd('/')
         val semaphore = Semaphore(MAX_CONCURRENCY)
         var succeededOrgs = 0
-        var lastError: Throwable? = null
+        val warnings = mutableListOf<String>()
 
         val allObs = supervisorScope {
             organizations.map { org ->
                 async {
                     semaphore.withPermit {
-                        runCatching {
+                        org to runCatching {
                             val rawUrl = "$base/api/models?author=$org&sort=createdAt&direction=-1&limit=$limitPerOrg"
                             val url = applyProxyPrefix(rawUrl, context.customProxyPrefix)
                             val req = Request.Builder()
                                 .url(url)
                                 .header("Accept", "application/json")
                                 .build()
-                            client.newCall(req).execute().use { resp ->
+                            val call = client.newCall(req)
+                            call.timeout().timeout(ORG_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                            call.execute().use { resp ->
                                 if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} ($org)")
                                 resp.body.charStream().use { parseArrayStream(it, org, context.nowMs) }
                             }
@@ -62,24 +67,25 @@ class HuggingFaceSource(
                     }
                 }
             }.awaitAll()
-        }.flatMap { result ->
+        }.flatMap { (org, result) ->
             result.fold(
                 onSuccess = {
                     succeededOrgs++
                     it
                 },
                 onFailure = {
-                    lastError = it
+                    if (it is CancellationException) throw it
+                    warnings += "$org: ${it.message ?: it.javaClass.simpleName}"
                     emptyList()
                 },
             )
         }
 
         if (succeededOrgs == 0 && organizations.isNotEmpty()) {
-            throw lastError ?: IOException("All HF org requests failed")
+            throw IOException(warnings.joinToString("; "))
         }
 
-        FeedFetchResult.Success(observations = allObs)
+        FeedFetchResult.Success(observations = allObs, warnings = warnings)
     }
 
     internal fun parseArrayStream(reader: Reader, authorOrg: String, nowMs: Long): List<RawObservation> {
@@ -87,12 +93,15 @@ class HuggingFaceSource(
         JsonReader(reader).use { jr ->
             jr.strictness = Strictness.LENIENT
             if (jr.peek() != JsonToken.BEGIN_ARRAY) {
-                jr.skipValue()
-                return emptyList()
+                throw IOException("Expected HF model array ($authorOrg)")
             }
             jr.beginArray()
             while (jr.hasNext()) {
-                parseModelObject(jr, authorOrg, nowMs)?.let(out::add)
+                if (jr.peek() == JsonToken.BEGIN_OBJECT) {
+                    parseModelObject(jr, authorOrg, nowMs)?.let(out::add)
+                } else {
+                    jr.skipValue()
+                }
             }
             jr.endArray()
         }
@@ -105,6 +114,7 @@ class HuggingFaceSource(
         var pipelineTag: String? = null
         var isPrivate = false
         val tags = mutableSetOf<String>()
+        val architectures = mutableSetOf<String>()
 
         jr.beginObject()
         while (jr.hasNext()) {
@@ -116,26 +126,29 @@ class HuggingFaceSource(
                 "createdAt" -> createdAt = jr.nextStringOrNull()
                 "pipeline_tag" -> pipelineTag = jr.nextStringOrNull()?.lowercase()
                 "private" -> isPrivate = jr.nextBooleanOrNull() == true
-                "tags" -> jr.readStringArray(tags)
+                "tags" -> jr.readStringArray(tags, lowercase = false)
+                "config" -> if (jr.peek() == JsonToken.BEGIN_OBJECT) {
+                    jr.beginObject()
+                    while (jr.hasNext()) {
+                        if (jr.nextName() == "architectures") jr.readStringArray(architectures, lowercase = false) else jr.skipValue()
+                    }
+                    jr.endObject()
+                } else jr.skipValue()
                 else -> jr.skipValue()
             }
         }
         jr.endObject()
 
         val id = repoId?.takeIf(String::isNotBlank) ?: return null
-        if (isPrivate) return null
+        if (isPrivate || !id.substringBefore('/').equals(authorOrg, ignoreCase = true) || '/' !in id) return null
 
-        // 过滤非生成/基础模型 pipeline（保留未标注 pipeline_tag 的新仓库，避免误杀刚上传的模型）
-        if (pipelineTag != null && pipelineTag !in ALLOWED_PIPELINE_TAGS) return null
-
-        // 优先用 HF 结构化 tags 过滤量化/微调/适配器/融合衍生仓库
-        if (tags.any { tag -> DERIVATIVE_TAG_PREFIXES.any { prefix -> tag.startsWith(prefix) } }) {
-            return null
-        }
-
-        // 正则兜底过滤量化与格式衍生后缀
         val repoName = id.substringAfter('/')
-        if (DERIVATIVE_NAME_REGEX.containsMatchIn(repoName)) return null
+        val artifactKind = ObservationRules.classifyHf(id, pipelineTag, tags, architectures)
+        val evidence = buildList {
+            pipelineTag?.let { add("pipeline=$it") }
+            if (tags.isNotEmpty()) add("tags=${tags.sorted().joinToString(",")}")
+            if (architectures.isNotEmpty()) add("architectures=${architectures.sorted().joinToString(",")}")
+        }.joinToString("\n").takeIf(String::isNotBlank)
 
         val weightsReleasedAt = parseIsoInstantMs(createdAt)
         val modality = when (pipelineTag) {
@@ -149,12 +162,12 @@ class HuggingFaceSource(
 
         val capabilities = buildSet {
             if (pipelineTag == "image-text-to-text" || pipelineTag == "any-to-any") add("vision")
-            if (pipelineTag == "audio-text-to-text" || "audio" in tags) add("audio")
-            if ("reasoning" in tags || "thinking" in repoName.lowercase()) add("reasoning")
+            if (pipelineTag == "audio-text-to-text" || tags.any { it.equals("audio", ignoreCase = true) }) add("audio")
+            if (tags.any { it.equals("reasoning", ignoreCase = true) } || "thinking" in repoName.lowercase()) add("reasoning")
         }
 
         val vendorHint = id.substringBefore('/', authorOrg)
-        val hash = "$id|$createdAt|$pipelineTag".hashCode().toString()
+        val hash = "$id|$createdAt|$evidence".hashCode().toString()
 
         return RawObservation(
             source = SourceId.HF,
@@ -171,6 +184,8 @@ class HuggingFaceSource(
             payloadHash = hash,
             firstSeenAt = nowMs,
             lastSeenAt = nowMs,
+            artifactKind = artifactKind,
+            artifactEvidence = evidence,
         )
     }
 
@@ -183,6 +198,7 @@ class HuggingFaceSource(
         const val DEFAULT_BASE_URL = "https://huggingface.co"
         const val MIRROR_BASE_URL = "https://hf-mirror.com"
         private const val MAX_CONCURRENCY = 4
+        private const val ORG_CALL_TIMEOUT_SECONDS = 4L
 
         val DEFAULT_ORGS = listOf(
             "Qwen",
@@ -205,30 +221,5 @@ class HuggingFaceSource(
             "ByteDance-Seed",
         )
 
-        private val DERIVATIVE_TAG_PREFIXES = listOf(
-            "base_model:quantized:",
-            "base_model:finetune:",
-            "base_model:adapter:",
-            "base_model:merge:",
-        )
-
-        private val DERIVATIVE_NAME_REGEX = Regex(
-            """(?i)(?:^|[-_.])(gguf|awq|gptq|fp8|fp4|nvfp4|int4|int8|nf4|mlx|bnb|exl2|4bit|8bit|onnx|tflite|coreml)(?:$|[-_.])""",
-        )
-
-        private val ALLOWED_PIPELINE_TAGS = setOf(
-            "text-generation",
-            "image-text-to-text",
-            "any-to-any",
-            "audio-text-to-text",
-            "text-to-image",
-            "image-to-image",
-            "text-to-video",
-            "image-to-video",
-            "text-to-speech",
-            "text-to-audio",
-            "automatic-speech-recognition",
-            "feature-extraction",
-        )
     }
 }

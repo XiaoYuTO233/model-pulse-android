@@ -43,10 +43,10 @@ object ProviderAliasMap {
     }
 
     /**
-     * models.dev 一方白名单（跳过 Bedrock/Azure/推理云等转售重复条目）。
+     * models.dev 服务白名单。每个服务内仍需逐条识别原始开发者。
      * `amazon-bedrock` 特殊处理：仅保留以 `amazon.` 开头的模型。
      */
-    val modelsDevFirstPartyKeys: Set<String> = setOf(
+    val modelsDevServiceKeys: Set<String> = setOf(
         "anthropic",
         "openai",
         "google",

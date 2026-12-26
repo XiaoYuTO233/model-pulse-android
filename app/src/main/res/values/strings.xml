@@ -54,8 +54,13 @@
     <string name="meta_open_weight">开源权重</string>
     <string name="meta_closed_api">闭源 API</string>
     <string name="detail_announced_at">官宣日期</string>
-    <string name="detail_api_at">API 上线</string>
+    <string name="detail_api_at">官方 API 上线</string>
     <string name="detail_weights_at">权重开源</string>
+    <string name="detail_developer_pending">厂商待核对</string>
+    <string name="detail_observed_at">收录 %1$s</string>
+    <string name="detail_service_date">服务记录 %1$s</string>
+    <string name="detail_snapshot_evidence">快照 %1$s</string>
+    <string name="detail_bundled_weights">主模型与捆绑加速权重</string>
     <string name="detail_snapshot">最新快照</string>
     <string name="detail_context">上下文窗口</string>
     <string name="detail_pricing">定价（输入/输出 每百万）</string>
@@ -106,6 +111,7 @@
     <string name="settings_proxy_prefix">自定义代理前缀（可选，留空直连）</string>
     <string name="settings_section_sources">数据源状态</string>
     <string name="source_status_ok">最近成功 · %1$d 条 · %2$d ms</string>
+    <string name="source_status_partial">%1$s · 部分请求失败（%2$s）</string>
     <string name="source_status_fail">最近失败：%1$s</string>
     <string name="source_status_never">尚未同步</string>
     <string name="settings_section_data">数据管理</string>

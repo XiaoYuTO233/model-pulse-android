@@ -261,7 +261,7 @@ private fun CompareMatrixDialog(
                     Vendors.byId(m.vendorId)?.displayName ?: m.vendorId
                 }
                 CompareRow(stringResource(R.string.compare_row_release), mono = true) { m ->
-                    ModelFormatters.formatDate(m.sortTimestamp, m.datePrecision)
+                    if (m.hasReleaseEvidence) ModelFormatters.formatDate(m.sortTimestamp, m.datePrecision) else "—"
                 }
                 CompareRow(stringResource(R.string.compare_row_context), mono = true) { m ->
                     ModelFormatters.formatContext(m.contextLength) ?: "—"

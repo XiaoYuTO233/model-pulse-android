@@ -23,29 +23,47 @@ object IdentityResolver {
         val aliasByObsKey: Map<Pair<String, String>, ExistingAlias> =
             existingAliases.associateBy { it.source to it.rawId }
 
-        // 第 1 步：解析每条观测的厂商与结构化键
-        val parsedList = observations.map { raw ->
-            val vendorId = ProviderAliasMap.normalize(raw.vendorHint)
-            val parsed = ModelNameParser.parse(
-                // OpenRouter/models.dev 的 rawId 信息密度最高；若 rawId 含斜杠/模型代号优先解析 rawId，否则用 rawName
-                if (raw.source == SourceId.TIMELINE) raw.rawName else raw.rawId,
-            )
-            val overriddenKey = ManualOverrides.canonicalKey(vendorId, parsed.structuredKey)
-            val adjustedParsed = if (overriddenKey != parsed.structuredKey) {
-                parsed.copy(structuredKey = overriddenKey)
-            } else {
-                parsed
-            }
-            val canonicalParsedKey = raw.canonicalSlugHint?.takeIf { it.isNotBlank() }?.let { slug ->
-                ManualOverrides.canonicalKey(vendorId, ModelNameParser.parse(slug).structuredKey)
-            }
-            ParsedObservation(
-                raw = raw,
-                vendorId = vendorId,
-                parsed = adjustedParsed,
-                canonicalParsedKey = canonicalParsedKey,
-            )
+        val excludedRepos = observations.filter {
+            it.source == SourceId.HF && ObservationRules.artifact(it) != ArtifactKind.MODEL
+        }.mapTo(hashSetOf()) { it.rawId.lowercase() }
+        val parsedList = observations.filter { ObservationRules.artifact(it) == ArtifactKind.MODEL }.map { observation ->
+            val raw = if (observation.hfRepoId?.lowercase() in excludedRepos) {
+                observation.copy(hfRepoId = null)
+            } else observation
+            val vendorId = ObservationRules.vendor(raw)
+            val parsed = ObservationRules.parse(raw)
+            val key = ManualOverrides.canonicalKey(vendorId, parsed.structuredKey)
+            val canonicalParsedKey = raw.canonicalSlugHint
+                ?.takeIf { ProviderAliasMap.normalize(it.substringBefore('/')) == vendorId }
+                ?.let { ManualOverrides.canonicalKey(vendorId, ModelNameParser.parse(it).structuredKey) }
+            ParsedObservation(raw, vendorId, parsed.copy(structuredKey = key), canonicalParsedKey)
         }
+        // 同个历史 ID 可能横跨多个新分组。只给最可信的分组保留 ID；其余分组仍可通过旧别名找回收藏。
+        val groupKey: (ParsedObservation) -> String = { obs ->
+            if (obs.vendorId != ProviderAliasMap.OTHER_VENDOR_ID) {
+                obs.vendorId
+            } else {
+                val manual = aliasByObsKey[obs.raw.source to obs.raw.rawId]?.takeIf { it.origin == AliasOrigin.MANUAL }
+                val canonical = obs.raw.canonicalModelId?.takeIf { '/' in it }?.lowercase()
+                when {
+                    manual != null -> "other/manual/${manual.modelId}"
+                    canonical != null -> "other/canonical/$canonical"
+                    else -> "other/${obs.raw.source}/${obs.raw.rawId}"
+                }
+            }
+        }
+        val aliasesByModel = parsedList.mapNotNull { obs ->
+            aliasByObsKey[obs.raw.source to obs.raw.rawId]?.let { it.modelId to obs }
+        }.groupBy({ it.first }, { it.second })
+        val ownerGroupByOldId = aliasesByModel.mapValues { (id, members) ->
+            groupKey(members.sortedWith(
+                compareByDescending<ParsedObservation> { it.raw.source != SourceId.MODELS_DEV ||
+                    ObservationRules.isFirstParty(it.raw, it.vendorId) }
+                    .thenByDescending { it.vendorId == id.substringBefore('/') }
+                    .thenBy { groupKey(it) },
+            ).first())
+        }
+        val allocatedIds = mutableSetOf<String>()
 
         val resolvedModels = mutableListOf<ResolvedModel>()
         val resolvedAliases = mutableListOf<ResolvedAlias>()
@@ -53,8 +71,9 @@ object IdentityResolver {
         val pendingMatches = mutableListOf<PendingMatch>()
 
         // 按厂商分组执行 Union-Find，避免跨厂商误合并
-        val byVendor = parsedList.groupBy { it.vendorId }
-        for ((vendorId, group) in byVendor) {
+        val byVendor = parsedList.groupBy(groupKey)
+        for ((groupId, group) in byVendor.toSortedMap()) {
+            val vendorId = group.first().vendorId
             val uf = UnionFind(group.size)
             val edgeOrigin = mutableMapOf<Int, String>()
 
@@ -64,6 +83,7 @@ object IdentityResolver {
             val byHfRepo = mutableMapOf<String, Int>()
             // 强证据 3 & 4：structuredKey 或 canonicalParsedKey 相等
             val byKey = mutableMapOf<String, Int>()
+            if (groupId.startsWith("other/canonical/")) group.indices.drop(1).forEach { uf.union(0, it) }
 
             group.forEachIndexed { idx, obs ->
                 val obsKey = obs.raw.source to obs.raw.rawId
@@ -79,7 +99,9 @@ object IdentityResolver {
                     existingAlias.modelId.contains("/split-")
                 if (isManuallySplit) return@forEachIndexed
 
-                val hf = obs.raw.hfRepoId?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+                val hf = obs.raw.hfRepoId?.trim()?.lowercase()?.takeIf {
+                    vendorId != ProviderAliasMap.OTHER_VENDOR_ID && ObservationRules.vendorForHf(it) == vendorId
+                }
                 if (hf != null) {
                     val prev = byHfRepo.putIfAbsent(hf, idx)
                     if (prev != null) {
@@ -89,7 +111,7 @@ object IdentityResolver {
                 }
 
                 val key = obs.parsed.structuredKey
-                if (key != "||") {
+                if (key != "||" && vendorId != ProviderAliasMap.OTHER_VENDOR_ID) {
                     val prev = byKey.putIfAbsent(key, idx)
                     if (prev != null) {
                         uf.union(prev, idx)
@@ -98,7 +120,7 @@ object IdentityResolver {
                 }
 
                 val slugKey = obs.canonicalParsedKey
-                if (slugKey != null && slugKey != "||") {
+                if (slugKey != null && slugKey != "||" && vendorId != ProviderAliasMap.OTHER_VENDOR_ID) {
                     val prev = byKey.putIfAbsent(slugKey, idx)
                     if (prev != null) {
                         uf.union(prev, idx)
@@ -116,12 +138,20 @@ object IdentityResolver {
                 // 决定稳定的 modelId：优先沿用该分量中已有别名里 firstSeenAt 最早的 modelId
                 val existingInComponent = members
                     .mapNotNull { aliasByObsKey[it.raw.source to it.raw.rawId] }
+                    .filter { ownerGroupByOldId[it.modelId] == groupId }
                     .distinctBy { it.modelId }
-                    .sortedBy { it.modelFirstSeenAt }
+                    .sortedWith(compareByDescending<ExistingAlias> { it.origin == AliasOrigin.MANUAL }
+                        .thenBy { it.modelFirstSeenAt }.thenBy { it.modelId })
 
                 val representative = members.firstOrNull { it.parsed.structuredKey != "||" } ?: members.first()
-                val stableId = existingInComponent.firstOrNull()?.modelId
-                    ?: "$vendorId/${representative.parsed.structuredKey}"
+                val baseId = if (vendorId == ProviderAliasMap.OTHER_VENDOR_ID ||
+                    representative.parsed.structuredKey == "||") {
+                    "$vendorId/${representative.raw.source}/${representative.raw.rawId}"
+                } else "$vendorId/${representative.parsed.structuredKey}"
+                val stableId = existingInComponent.firstOrNull()?.modelId ?: generateSequence(baseId) { previous ->
+                    "$previous~"
+                }.first { it !in allocatedIds && it !in ownerGroupByOldId }
+                check(allocatedIds.add(stableId)) { "Duplicate model identity: $stableId" }
 
                 val fused = FieldFusion.fuse(
                     modelId = stableId,
@@ -153,6 +183,14 @@ object IdentityResolver {
             if (vendorId != ProviderAliasMap.OTHER_VENDOR_ID && vendorModels.size > 1) {
                 detectWeakMatches(vendorId, vendorModels, pendingMatches)
             }
+        }
+
+        // 捆绑加速权重只作为对应主模型的证据。不存在唯一主模型时保留未关联观测。
+        val baseModels = parsedList.filter { it.raw.source == SourceId.HF }
+            .associate { it.raw.rawId.lowercase() to obsToModelId[it.raw.source to it.raw.rawId] }
+        observations.filter { ObservationRules.artifact(it) == ArtifactKind.BUNDLED_ACCELERATION }.forEach { bundle ->
+            val baseId = baseModels[ObservationRules.bundleBase(bundle.rawId).lowercase()]
+            if (baseId != null) obsToModelId[bundle.source to bundle.rawId] = baseId
         }
 
         return ResolutionResult(

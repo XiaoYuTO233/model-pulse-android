@@ -23,7 +23,7 @@ data class ParsedModelName(
  */
 object ModelNameParser {
 
-    private val platformSuffixes = setOf("free", "batch", "extended", "beta", "nitro", "thinking", "exacto", "online")
+    private val platformSuffixes = setOf("free", "batch", "extended", "beta", "nitro", "thinking", "exacto", "online", "tee")
 
     private val noiseTokens = setOf("instruct", "chat", "it", "hf", "latest", "think", "thinking")
 

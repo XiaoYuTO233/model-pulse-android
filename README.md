@@ -7,9 +7,9 @@
 - **按需手动刷新，零后台耗电**：无后台轮询、无推送服务、无 WorkManager，仅在下拉或点击刷新时并发拉取。
 - **4 个免费公开数据源（免 API Key）**：
   - **OpenRouter**：实时上线时间、上下文窗口、定价、`canonical_slug` 与 Hugging Face 关联 ID。
-  - **models.dev**：流式解析并仅保留 24 家厂商的一方条目（跳过 300+ 转售重复源），支持 ETag `304` 复用。
+  - **models.dev**：流式解析并按服务白名单读取，并逐条区分原始开发方和托管平台，支持 ETag `304` 复用。
   - **AI-Model-LLM-Timeline**：官方公告链接、官宣日期与开源权重日期（支持 jsDelivr 镜像）。
-  - **Hugging Face**：并发限流抓取 18 个官方组织最新权重仓库，基于 `tags`（`base_model:quantized/finetune/adapter/merge`）与正则过滤衍生量化仓库（支持 `hf-mirror.com` 镜像）。
+  - **Hugging Face**：并发限流抓取 18 个官方组织最新权重仓库，基于结构化标签、架构和受约束的仓库命名标记 draft、量化、适配器和其他衍生权重（支持 `hf-mirror.com` 镜像）。
 - **覆盖国内外 24 家主流 AI 厂商**：
   - **海外（12 家）**：Anthropic、OpenAI、Google、xAI、Meta、Mistral、Amazon、Cohere、Microsoft、NVIDIA、Perplexity、AI2。
   - **国产（12 家）**：通义千问 (Qwen)、DeepSeek、Kimi (月之暗面)、GLM (智谱)、腾讯 (混元)、Step (阶跃星辰)、MiniMax、字节跳动 (豆包)、百度 (文心)、百川、零一万物 (Yi)、科大讯飞 (星火)。
@@ -65,7 +65,7 @@ app/src/main/java/com/yeah/modelpulse/
 - 环境要求：JDK 17+、Android SDK（Compile SDK `37.2`，Build-Tools `37.0.0`）。
 - 运行单元测试与构建 Debug APK：
   ```bash
-  ./gradlew :app:testDebugUnitTest :app:assembleDebug
+  bash gradlew :app:testDebugUnitTest :app:assembleDebug
   ```
 - **签名说明**：
   - Debug 构建若存在本地 `keystore/debug.p12` 会自动复用，否则回退至系统默认调试密钥。
@@ -77,3 +77,5 @@ app/src/main/java/com/yeah/modelpulse/
 ## 设计文档
 
 完整需求与合并去重设计见 [docs/需求与技术方案_v1.3.md](docs/需求与技术方案_v1.3.md)。
+
+本轮数据归属、历史留存与升级说明见 [v1.0.1 数据准确性修复](docs/数据准确性修复_v1.0.1.md)。

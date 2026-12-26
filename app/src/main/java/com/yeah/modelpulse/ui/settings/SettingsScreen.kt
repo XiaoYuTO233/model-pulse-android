@@ -236,7 +236,9 @@ fun SettingsScreen(
                 }
                 SwitchRow(
                     title = src.displayName,
-                    subtitle = statusText,
+                    subtitle = if (src.lastOk == true && !src.lastError.isNullOrBlank()) {
+                        stringResource(R.string.source_status_partial, statusText, src.lastError)
+                    } else statusText,
                     checked = src.enabled,
                     onCheckedChange = { viewModel.setSourceEnabled(src.id, it) },
                     isError = src.lastOk == false,

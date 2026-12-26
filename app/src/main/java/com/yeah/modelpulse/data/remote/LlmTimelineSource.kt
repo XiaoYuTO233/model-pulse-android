@@ -128,7 +128,7 @@ class LlmTimelineSource(
             "closed" -> false
             else -> if (weightSource != null || weightDateMs != null) true else null
         }
-        val isVerified = !verification.equals("unverified", ignoreCase = true)
+        val isVerified = verification.equals("verified", ignoreCase = true)
 
         // 仅当事件对应单一模型时，把 weight_source 里的 HF 仓库 ID 绑定到该模型，防止多模型事件误连边
         val singleHfRepoId = if (modelNames.size == 1) extractHfRepoId(weightSource) else null

@@ -1,0 +1,29 @@
+{
+  "id": "deepseek-ai/DeepSeek-V4-Flash",
+  "private": false,
+  "pipeline_tag": "text-generation",
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deepseek_v4",
+    "text-generation",
+    "arxiv:2606.19348",
+    "license:mit",
+    "eval-results",
+    "endpoints_compatible",
+    "8-bit",
+    "fp8",
+    "deploy:sagemaker",
+    "region:us"
+  ],
+  "createdAt": "2026-04-22T06:04:20.000Z",
+  "config": {
+    "architectures": [
+      "DeepseekV4ForCausalLM"
+    ],
+    "model_type": "deepseek_v4",
+    "quantization_config": {
+      "quant_method": "fp8"
+    }
+  }
+}

@@ -53,8 +53,10 @@ import androidx.compose.ui.unit.sp
 import com.yeah.modelpulse.R
 import com.yeah.modelpulse.data.local.ModelEntity
 import com.yeah.modelpulse.data.local.SourceObservationEntity
+import com.yeah.modelpulse.data.resolve.ArtifactKind
 import com.yeah.modelpulse.data.resolve.BadgeType
 import com.yeah.modelpulse.data.resolve.DatePrecision
+import com.yeah.modelpulse.data.resolve.SourceId
 import com.yeah.modelpulse.domain.model.Vendors
 import com.yeah.modelpulse.ui.theme.ModelPulseTheme
 import com.yeah.modelpulse.ui.theme.MonoText
@@ -117,7 +119,14 @@ fun ModelCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${vendor?.displayName ?: model.vendorId} · ${ModelFormatters.formatModelTimestamp(model.sortTimestamp, model.datePrecision)}",
+                            text = listOfNotNull(
+                                vendor?.displayName ?: stringResource(R.string.detail_developer_pending),
+                                if (model.hasReleaseEvidence) {
+                                    ModelFormatters.formatModelTimestamp(model.sortTimestamp, model.datePrecision)
+                                } else stringResource(R.string.detail_observed_at, ModelFormatters.formatDate(
+                                    model.firstSeenAt, DatePrecision.DAY,
+                                )),
+                            ).joinToString(" · "),
                             style = MonoText.small,
                             color = ext.textSecondary,
                             maxLines = 1,
@@ -220,11 +229,14 @@ fun ModelDetailSheet(
             HorizontalDivider(color = ext.border)
 
             DetailRow(stringResource(R.string.detail_announced_at), model.announcedAt?.let { ModelFormatters.formatDate(it, DatePrecision.DAY) })
-            DetailRow(stringResource(R.string.detail_api_at), model.apiAvailableAt?.let { ModelFormatters.formatDate(it, DatePrecision.SECOND) })
+            DetailRow(stringResource(R.string.detail_api_at), model.apiAvailableAt?.let { ModelFormatters.formatDate(it, DatePrecision.DAY) })
             DetailRow(stringResource(R.string.detail_weights_at), model.weightsReleasedAt?.let { ModelFormatters.formatDate(it, DatePrecision.DAY) })
             DetailRow(stringResource(R.string.detail_snapshot), model.latestSnapshotTag)
             DetailRow(stringResource(R.string.detail_context), ModelFormatters.formatContext(model.contextLength))
-            DetailRow(stringResource(R.string.detail_pricing), ModelFormatters.formatPricePair(model.inputPricePerM, model.outputPricePerM))
+            val price = ModelFormatters.formatPricePair(model.inputPricePerM, model.outputPricePerM)
+            DetailRow(stringResource(R.string.detail_pricing), price?.let {
+                listOfNotNull(it, model.pricingService?.let(ModelFormatters::sourceLabel)).joinToString(" · ")
+            })
             DetailRow(
                 stringResource(R.string.detail_sources),
                 model.sources.split(',').filter(String::isNotBlank).joinToString(" · ") { ModelFormatters.sourceLabel(it) },
@@ -275,15 +287,33 @@ fun ModelDetailSheet(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            val observedService = when (obs.source) {
+                                SourceId.MODELS_DEV -> obs.rawId.substringBefore('/')
+                                SourceId.OPENROUTER -> ModelFormatters.sourceLabel(SourceId.OPENROUTER)
+                                else -> null
+                            }
+                            val serviceDate = when (obs.source) {
+                                SourceId.MODELS_DEV -> obs.announcedAt
+                                SourceId.OPENROUTER -> obs.apiAvailableAt
+                                else -> null
+                            }
                             val sub = listOfNotNull(
-                                obs.snapshotTag?.let { "快照 $it" },
-                                obs.hfRepoId?.let { "HF: $it" },
+                                obs.snapshotTag?.let { stringResource(R.string.detail_snapshot_evidence, it) },
+                                obs.canonicalModelId ?: obs.hfRepoId,
+                                if (obs.artifactKind == ArtifactKind.BUNDLED_ACCELERATION) {
+                                    stringResource(R.string.detail_bundled_weights)
+                                } else null,
+                                observedService,
+                                serviceDate?.let { stringResource(
+                                    R.string.detail_service_date, ModelFormatters.formatDate(it, obs.datePrecision),
+                                ) },
+                                ModelFormatters.formatPricePair(obs.inputPricePerM, obs.outputPricePerM),
                             ).joinToString(" · ")
                             if (sub.isNotEmpty()) {
                                 Text(sub, style = MonoText.small, color = ext.textSecondary)
                             }
                         }
-                        if (observations.size >= 2 && onSplitObservation != null) {
+                        if (obs.artifactKind == ArtifactKind.MODEL && observations.count { it.artifactKind == ArtifactKind.MODEL } >= 2 && onSplitObservation != null) {
                             TextButton(onClick = { onSplitObservation(obs.source, obs.rawId) }) {
                                 Text(stringResource(R.string.action_split))
                             }

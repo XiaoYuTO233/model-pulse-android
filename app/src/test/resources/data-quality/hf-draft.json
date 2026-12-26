@@ -1,0 +1,16 @@
+{
+  "id": "deepseek-ai/dflash_qwen3_14b_block7",
+  "private": false,
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "region:us"
+  ],
+  "createdAt": "2026-06-28T12:31:30.000Z",
+  "config": {
+    "architectures": [
+      "Qwen3DSparkModel"
+    ],
+    "model_type": "qwen3"
+  }
+}

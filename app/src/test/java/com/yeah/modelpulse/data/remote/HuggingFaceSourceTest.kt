@@ -1,10 +1,13 @@
 package com.yeah.modelpulse.data.remote
 
+import com.yeah.modelpulse.data.resolve.ArtifactKind
 import java.io.StringReader
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,8 +53,12 @@ class HuggingFaceSourceTest {
 
         val source = HuggingFaceSource(OkHttpClient(), organizations = listOf("Qwen"))
         val obs = source.parseArrayStream(StringReader(json), "Qwen", nowMs)
-        assertEquals(1, obs.size)
-        val item = obs.first()
+        assertEquals(4, obs.size)
+        assertEquals(
+            listOf(ArtifactKind.QUANTIZED, ArtifactKind.QUANTIZED, ArtifactKind.OUT_OF_SCOPE, ArtifactKind.MODEL),
+            obs.map { it.artifactKind },
+        )
+        val item = obs.single { it.artifactKind == ArtifactKind.MODEL }
         assertEquals("Qwen/Qwen4-35B-A3B", item.rawId)
         assertEquals("Qwen/Qwen4-35B-A3B", item.hfRepoId)
         assertTrue(item.isOpenWeight == true)
@@ -64,12 +71,16 @@ class HuggingFaceSourceTest {
         val server = MockWebServer()
         server.start()
         try {
-            server.enqueue(MockResponse().setResponseCode(500))
-            server.enqueue(
-                MockResponse().setBody(
-                    """[{"id":"deepseek-ai/DeepSeek-V4","private":false,"tags":["transformers"],"pipeline_tag":"text-generation","createdAt":"2026-12-20T00:00:00.000Z"}]""",
-                ),
-            )
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    if (request.requestUrl?.queryParameter("author") == "Qwen") {
+                        MockResponse().setResponseCode(500)
+                    } else {
+                        MockResponse().setBody(
+                            """[{"id":"deepseek-ai/DeepSeek-V4","private":false,"tags":["transformers"],"pipeline_tag":"text-generation","createdAt":"2026-12-20T00:00:00.000Z"}]""",
+                        )
+                    }
+            }
 
             val base = server.url("/mirror").toString()
             val source = HuggingFaceSource(
@@ -82,6 +93,7 @@ class HuggingFaceSourceTest {
             val res = source.fetch(FeedFetchContext(useMirror = true, nowMs = nowMs)) as FeedFetchResult.Success
             assertEquals(1, res.observations.size)
             assertEquals("deepseek-ai/DeepSeek-V4", res.observations.first().rawId)
+            assertTrue(res.warnings.single().contains("Qwen"))
             assertTrue(server.takeRequest().path!!.startsWith("/mirror/api/models"))
         } finally {
             server.shutdown()

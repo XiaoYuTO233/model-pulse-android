@@ -16,69 +16,74 @@ object FieldFusion {
     ): ResolvedModel {
         val bySource = observations.groupBy { it.raw.source }
         val modelsDev = bySource[SourceId.MODELS_DEV].orEmpty()
+        val officialServices = modelsDev.filter { ObservationRules.isFirstParty(it.raw, vendorId) }
+        val hostedServices = modelsDev - officialServices.toSet()
         val openRouter = bySource[SourceId.OPENROUTER].orEmpty()
+        val defaultRouter = openRouter.filter { !it.parsed.isVariantSuffix }
         val timeline = bySource[SourceId.TIMELINE].orEmpty()
         val hf = bySource[SourceId.HF].orEmpty()
 
         // displayName：models.dev > OpenRouter(去 Vendor: 前缀) > Timeline > HF
-        val displayName = modelsDev.firstNotNullOfOrNull { it.raw.rawName.cleanDisplayName() }
+        val displayName = officialServices.firstNotNullOfOrNull { it.raw.rawName.cleanDisplayName() }
             ?: openRouter.firstNotNullOfOrNull { it.raw.rawName.stripVendorPrefix().cleanDisplayName() }
             ?: timeline.firstNotNullOfOrNull { it.raw.rawName.cleanDisplayName() }
             ?: hf.firstNotNullOfOrNull { it.raw.rawName.substringAfterLast('/').cleanDisplayName() }
+            ?: hostedServices.firstNotNullOfOrNull { it.raw.rawName.cleanDisplayName() }
             ?: observations.first().raw.rawId
 
-        val family = modelsDev.firstNotNullOfOrNull { it.raw.familyHint?.takeIf(String::isNotBlank) }
+        val family = (officialServices + hostedServices).firstNotNullOfOrNull { it.raw.familyHint?.takeIf(String::isNotBlank) }
 
         fun validTs(ts: Long?): Long? =
             ts?.takeIf { it in MIN_VALID_TIMESTAMP_MS..(nowMs + MAX_FUTURE_SKEW_MS) }
 
-        // announcedAt：Timeline(verified) > models.dev release_date > Timeline(unverified)
-        val announcedPair: Pair<Long, String>? =
-            timeline.filter { it.raw.isVerified }.firstNotNullOfOrNull { obs ->
-                validTs(obs.raw.announcedAt)?.let { it to obs.raw.datePrecision }
-            } ?: modelsDev.firstNotNullOfOrNull { obs ->
-                validTs(obs.raw.announcedAt)?.let { it to obs.raw.datePrecision }
-            } ?: timeline.firstNotNullOfOrNull { obs ->
-                validTs(obs.raw.announcedAt)?.let { it to obs.raw.datePrecision }
-            }
+        val announcedPair = timeline.filter { it.raw.isVerified }.mapNotNull { obs ->
+            validTs(obs.raw.announcedAt)?.let { it to obs.raw.datePrecision }
+        }.minByOrNull { it.first }
+        val firstPartyDate = officialServices.mapNotNull { obs ->
+            validTs(obs.raw.announcedAt)?.let { it to obs.raw.datePrecision }
+        }.minByOrNull { it.first }
 
-        // apiAvailableAt：OpenRouter.created > Timeline api_release
-        val apiPair: Pair<Long, String>? =
-            openRouter.filter { !it.parsed.isVariantSuffix }.firstNotNullOfOrNull { obs ->
-                validTs(obs.raw.apiAvailableAt)?.let { it to obs.raw.datePrecision }
-            } ?: openRouter.firstNotNullOfOrNull { obs ->
-                validTs(obs.raw.apiAvailableAt)?.let { it to obs.raw.datePrecision }
-            } ?: timeline.firstNotNullOfOrNull { obs ->
-                validTs(obs.raw.apiAvailableAt)?.let { it to obs.raw.datePrecision }
-            }
+        // 平台上架时间单列在来源证据；此字段只记录官方 API 事件。
+        val apiPair = timeline.filter { it.raw.isVerified }.mapNotNull { obs ->
+            validTs(obs.raw.apiAvailableAt)?.let { it to obs.raw.datePrecision }
+        }.minByOrNull { it.first }
 
         // weightsReleasedAt：Timeline weight_release_date > HF createdAt
         val weightsPair: Pair<Long, String>? =
-            timeline.firstNotNullOfOrNull { obs ->
+            timeline.filter { it.raw.isVerified }.mapNotNull { obs ->
                 validTs(obs.raw.weightsReleasedAt)?.let { it to obs.raw.datePrecision }
-            } ?: hf.firstNotNullOfOrNull { obs ->
+            }.minByOrNull { it.first } ?: hf.mapNotNull { obs ->
                 validTs(obs.raw.weightsReleasedAt)?.let { it to obs.raw.datePrecision }
-            }
+            }.minByOrNull { it.first }
 
         val firstSeenAt = observations.mapNotNull { it.raw.firstSeenAt.takeIf { ts -> ts > 0L } }
             .minOrNull() ?: nowMs
 
         // sortTimestamp = 最早的有效公开时间；全部为空时回退到 firstSeenAt
-        val earliestPublic = listOfNotNull(announcedPair, apiPair, weightsPair).minByOrNull { it.first }
+        val earliestPublic = listOfNotNull(announcedPair, firstPartyDate, apiPair, weightsPair).minByOrNull { it.first }
         val sortTimestamp = earliestPublic?.first ?: firstSeenAt
         val datePrecision = earliestPublic?.second ?: DatePrecision.SECOND
 
-        // 上下文与价格：models.dev 一方 > OpenRouter
-        val contextLength = (modelsDev + openRouter)
-            .firstNotNullOfOrNull { it.raw.contextLength?.takeIf { c -> c > 0 } }
-        val inputPrice = (modelsDev + openRouter)
-            .firstNotNullOfOrNull { it.raw.inputPricePerM?.takeIf { p -> p >= 0.0 } }
-        val outputPrice = (modelsDev + openRouter)
-            .firstNotNullOfOrNull { it.raw.outputPricePerM?.takeIf { p -> p >= 0.0 } }
+        // 成对选取一个服务的价格；免费/扩展路由与托管版本保留在来源证据中。
+        val offerOrder = compareByDescending<ParsedObservation> { it.raw.lastSeenAt }.thenByDescending {
+            it.raw.apiAvailableAt ?: it.raw.announcedAt ?: 0L
+        }.thenBy { it.raw.rawId }
+        val serviceRows = officialServices.sortedWith(offerOrder) + defaultRouter.sortedWith(offerOrder) +
+            hostedServices.sortedWith(offerOrder)
+        val priceRow = serviceRows.firstOrNull {
+            validPrice(it.raw.inputPricePerM) != null && validPrice(it.raw.outputPricePerM) != null
+        } ?: serviceRows.firstOrNull {
+            validPrice(it.raw.inputPricePerM) != null || validPrice(it.raw.outputPricePerM) != null
+        }
+        val contextLength = serviceRows.firstNotNullOfOrNull { it.raw.contextLength?.takeIf { c -> c > 0 } }
+        val inputPrice = validPrice(priceRow?.raw?.inputPricePerM)
+        val outputPrice = validPrice(priceRow?.raw?.outputPricePerM)
 
         // 开源状态：任一为真或存在 HF 仓库即为真
         val isOpenWeight = observations.any {
-            it.raw.isOpenWeight == true || !it.raw.hfRepoId.isNullOrBlank() || it.raw.source == SourceId.HF
+            it.raw.isOpenWeight == true || it.raw.source == SourceId.HF ||
+                (it.raw.hfRepoId != null && ObservationRules.vendorForHf(it.raw.hfRepoId) == vendorId &&
+                    vendorId != ProviderAliasMap.OTHER_VENDOR_ID)
         }
 
         // 模态：优先非 LLM 的具体模态，否则 LLM
@@ -88,11 +93,12 @@ object FieldFusion {
             ?: Modality.LLM
 
         // 发布阶段：取最高阶段（GA > PREVIEW > EXPERIMENTAL）
-        val releaseStage = observations.maxByOrNull { ReleaseStage.rank(it.parsed.releaseStage) }
+        val releaseObservations = officialServices + timeline.filter { it.raw.isVerified } + hf + defaultRouter
+        val releaseStage = releaseObservations.maxByOrNull { ReleaseStage.rank(it.parsed.releaseStage) }
             ?.parsed?.releaseStage ?: ReleaseStage.GA
 
         // 快照历史：取最新的非空快照
-        val latestSnapshotObs = observations
+        val latestSnapshotObs = releaseObservations
             .filter { !it.parsed.snapshotTag.isNullOrBlank() }
             .maxByOrNull {
                 validTs(it.raw.apiAvailableAt)
@@ -143,8 +149,12 @@ object FieldFusion {
             sources = sources,
             sourceUrl = sourceUrl,
             firstSeenAt = firstSeenAt,
+            pricingService = priceRow?.raw?.let(ObservationRules::service),
+            hasReleaseEvidence = earliestPublic != null,
         )
     }
+
+    private fun validPrice(value: Double?): Double? = value?.takeIf { it.isFinite() && it >= 0.0 }
 
     private fun String.stripVendorPrefix(): String {
         val idx = indexOf(": ")

@@ -17,8 +17,8 @@ interface ModelDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(models: List<ModelEntity>)
 
-    @Query("DELETE FROM models WHERE id NOT IN (:activeIds)")
-    suspend fun deleteNotIn(activeIds: List<String>)
+    @Query("DELETE FROM models WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
 
     @Query("DELETE FROM models")
     suspend fun deleteAll()
@@ -44,20 +44,11 @@ interface ObservationDao {
     @Query("SELECT * FROM source_observations")
     suspend fun getAll(): List<SourceObservationEntity>
 
-    @Query("SELECT * FROM source_observations WHERE source = :source")
-    suspend fun getBySource(source: String): List<SourceObservationEntity>
-
     @Query("SELECT * FROM source_observations WHERE modelId = :modelId")
     fun observeByModelId(modelId: String): Flow<List<SourceObservationEntity>>
 
-    @Query("SELECT * FROM source_observations WHERE modelId = :modelId")
-    suspend fun getByModelId(modelId: String): List<SourceObservationEntity>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<SourceObservationEntity>)
-
-    @Query("DELETE FROM source_observations WHERE source = :source")
-    suspend fun deleteBySource(source: String)
 
     @Query("DELETE FROM source_observations")
     suspend fun deleteAll()
@@ -74,12 +65,13 @@ interface AliasDao {
     @Query("UPDATE model_aliases SET modelId = :targetModelId, origin = :origin WHERE modelId = :sourceModelId")
     suspend fun redirectModel(sourceModelId: String, targetModelId: String, origin: String)
 
-    @Query("UPDATE model_aliases SET modelId = :newModelId, origin = :origin WHERE source = :source AND rawId = :rawId")
-    suspend fun setAlias(source: String, rawId: String, newModelId: String, origin: String)
 }
 
 @Dao
 interface SyncDao {
+    @Query("SELECT MAX(rulesVersion) FROM sync_runs")
+    suspend fun latestRulesVersion(): Int?
+
     @Insert
     suspend fun insertRun(run: SyncRunEntity)
 

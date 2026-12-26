@@ -53,7 +53,7 @@ class VendorsViewModel @Inject constructor(
     private val detailSelectedModelId = MutableStateFlow<String?>(null)
 
     val state: StateFlow<VendorsUiState> = combine(
-        repository.models,
+        repository.catalogModels,
         regionFlow,
     ) { models, region ->
         val summaries = buildSummaries(models, region, System.currentTimeMillis())
@@ -70,7 +70,7 @@ class VendorsViewModel @Inject constructor(
     }
 
     val detailState: StateFlow<VendorDetailUiState> = combine(
-        repository.models,
+        repository.catalogModels,
         detailVendorId,
         detailSelectedModelId,
         selectedObservations,
@@ -139,7 +139,7 @@ class VendorsViewModel @Inject constructor(
             val grouped = models.groupBy { it.vendorId }
             return Vendors.inRegion(region).map { vendor ->
                 val list = grouped[vendor.id].orEmpty()
-                val latest = list.maxByOrNull { it.sortTimestamp }
+                val latest = list.filter { it.hasReleaseEvidence }.maxByOrNull { it.sortTimestamp }
                 val days = latest?.let { ((nowMs - it.sortTimestamp) / DAY_MS).toInt().coerceAtLeast(0) }
                 VendorSummary(
                     vendor = vendor,

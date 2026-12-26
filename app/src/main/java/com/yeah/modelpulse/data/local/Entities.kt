@@ -1,5 +1,6 @@
 package com.yeah.modelpulse.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -37,6 +38,9 @@ data class SourceObservationEntity(
     val modelId: String?,
     val firstSeenAt: Long,
     val lastSeenAt: Long,
+    val canonicalModelId: String? = null,
+    val artifactKind: String? = null,
+    val artifactEvidence: String? = null,
 )
 
 @Entity(
@@ -80,6 +84,9 @@ data class ModelEntity(
     val firstSeenAt: Long,
     val badge: String?,
     val isStarred: Boolean = false,
+    @ColumnInfo(defaultValue = "1") val isCatalogVisible: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val hasReleaseEvidence: Boolean = true,
+    val pricingService: String? = null,
 )
 
 @Entity(tableName = "sync_runs")

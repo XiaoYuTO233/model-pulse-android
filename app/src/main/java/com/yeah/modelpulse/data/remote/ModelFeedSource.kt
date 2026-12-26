@@ -20,6 +20,7 @@ sealed interface FeedFetchResult {
     data class Success(
         val observations: List<RawObservation>,
         val newEtag: String? = null,
+        val warnings: List<String> = emptyList(),
     ) : FeedFetchResult
 
     /** 服务器返回 304 Not Modified，直接复用本地既有观测。 */

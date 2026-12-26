@@ -74,6 +74,9 @@ data class RawObservation(
     val payloadHash: String = "",
     val firstSeenAt: Long = 0L,
     val lastSeenAt: Long = 0L,
+    val canonicalModelId: String? = null,
+    val artifactKind: String? = null,
+    val artifactEvidence: String? = null,
 )
 
 /**
@@ -134,6 +137,8 @@ data class ResolvedModel(
     val sources: Set<String>,
     val sourceUrl: String?,
     val firstSeenAt: Long,
+    val pricingService: String? = null,
+    val hasReleaseEvidence: Boolean = true,
 )
 
 data class ResolvedAlias(
